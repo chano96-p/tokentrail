@@ -125,7 +125,7 @@
 src/core/
   parser/       parseLine (그대로)
   normalize/    normalizeSessionLines(lines) → { sessions, skippedLines }   ← collectDrafts 이동
-                parseJobLine(line) → JobLineRecord | ignored | malformed      ← 새로 추가
+                parseJobLine(line) → { ok, line: JobLine } | malformed          ← 새로 추가
   importer/     저장만: offset, 트랜잭션, upsert, 합계 재계산
   export/       CLI가 쓰는 읽기 경로: 파일 고르기 + normalize + JSON 직렬화
 ```
@@ -176,6 +176,7 @@ model AgentBoot {
 - `.env`에 `AGENT_JOBS_FILE`(예: `/Users/…/.agent/jobs.jsonl`)을 둔다. 비어 있으면 job 가져오기를 건너뛴다.
 - `runSync`가 세션 JSONL 다음에 이 파일을 같은 byte offset 방식(`ImportedFile`)으로 읽는다. 끝 줄이 시작 줄보다 먼저 들어올 일은 없지만, 같은 sync 안에서 순서대로 처리한다.
 - **시작만 있는 실행은 조회 시점에 판정한다.** `outcome == null`인 실행이 가장 최근 `AgentBoot.at`보다 먼저 시작했으면 `interrupted`(봇 크래시), 그 뒤에 시작했으면 `running`이다. 대기·설치·dev 서버 준비 시간이 길어도 잘못 판정하지 않는다. *(Claude 판단)*
+  - 알려진 한계: 봇이 크래시한 뒤 다시 뜨지 않으면 새 boot 줄이 없어서, 그 실행은 계속 `running`으로 보인다.
 - 화면의 "소요"는 `startedAt`부터 잰다. 대기 시간(`startedAt - queuedAt`)은 상세에만 따로 보여 준다.
 
 ### 5.5 화면 (tokentrail)
@@ -194,7 +195,7 @@ CSV 정리해서 차트로          job 폴더      1    ✓ ok           어제
 ```
 
 - 정렬: 마지막 활동 최신순
-- 필터: 기간, "실패만"(마지막 결과가 ok가 아님)
+- 필터: 기간(실행 시작·끝이 기간 안에 있는 스레드), "실패만"(마지막 결과가 ok도 running도 아님)
 - 대상: `tag`가 있으면 tag, 없으면 "job 폴더"
 
 **job 상세 `/jobs/[threadId]`**
@@ -213,7 +214,7 @@ CSV 정리해서 차트로          job 폴더      1    ✓ ok           어제
 ```
 
 - 실행마다 종류, 시작–끝, 소요, outcome, 세션 링크를 보여 준다. 세션 링크는 기존 `/sessions/[id]`로 간다.
-- 실패한 실행(ok가 아닌 것)은 펼쳐서 **그 세션의 이벤트 중 실행 구간 `[startedAt, endedAt]`에 든 마지막 몇 개**를 보여 준다. 기존 `EventRow` 컴포넌트를 재사용한다. 이벤트 개수는 빌더가 정한다.
+- 실패한 실행(ok도 running도 아닌 것)은 펼쳐서 **그 세션의 이벤트 중 실행 구간에 든 마지막 몇 개**를 보여 준다. 구간은 `[startedAt, endedAt]`이고, 끝 줄이 없는 interrupted 실행은 `startedAt` 뒤의 첫 boot까지다. resume으로 같은 세션을 이어 쓴 다음 실행의 이벤트가 섞이지 않게 하기 위해서다. 기존 `EventRow` 컴포넌트를 재사용한다. 이벤트 개수는 빌더가 정한다.
 - 세션이 없는 실행(cancelled, prep_failed)은 "Claude 세션이 열리기 전에 멈춤"으로 표시한다.
 - 세션 JSONL이 아직 sync되지 않았으면 "세션 기록 없음(sync 필요)"으로 표시한다.
 

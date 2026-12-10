@@ -61,6 +61,7 @@
 - `jobs.jsonl`에는 오류 메시지 원문을 쓰지 않는다. outcome 코드와 `sdkSubtype`만 쓴다.
 - 기록 쓰기 실패가 봇 job을 실패시키면 안 된다. `console.error`만 남긴다.
 - demo 모드에서는 job 메뉴·페이지·API를 감추고, 데모 스냅샷에 `JobRun`·`AgentBoot`를 내보내지 않는다.
+- 스키마를 바꾸는 PR(PR 2, PR 4)은 머지 전에 사람이 `demo:push`로 데모 Turso에 새 마이그레이션을 적용한다. 데모 DB 스키마는 `demo:push`가 테이블을 지우고 마이그레이션을 다시 적용할 때만 바뀌어서, 그대로 머지하면 데모의 Prisma 조회가 없는 컬럼을 찾다 실패한다. 컬럼·테이블이 늘기만 하므로 push를 먼저 해도 기존 배포는 동작한다.
 
 **기존 기능**
 - 기존 대시보드·세션 목록·세션 상세의 숫자를 바꾸지 않는다. 예외는 PR 2에서 API 오류 이벤트 수가 느는 것뿐이다.
@@ -101,7 +102,7 @@
 
 **Files:**
 - Modify: `CLAUDE.md`
-- Create: `docs/plans/2026-12-10-agent-ops-plan.md` (이 문서)
+- Create: `docs/specs/2026-12-10-agent-ops-design.md`, `docs/plans/2026-12-10-agent-ops-plan.md` (이 문서), `docs/devlog/2026-12-10.md`
 
 - [x] **Step 1:** `CLAUDE.md`에 "## 2026-12-10 에이전트 운영 확장" 절을 추가한다.
   - 설계서·계획서 경로
@@ -316,7 +317,7 @@ export function shouldReplaceTitle(current: TitleSource | null, incoming: TitleS
   - `runSync` 후 `Session.entrypoint === "sdk-ts"`
 - [ ] **Step 2:** 실패를 확인한다.
 - [ ] **Step 3:** 구현하고 마이그레이션을 만든다.
-- [ ] **Step 4:** 검증 명령을 통과시킨다. Task 3 스냅샷은 entrypoint 필드가 추가된 만큼만 갱신한다.
+- [ ] **Step 4:** 검증 명령을 통과시킨다. Task 3 스냅샷은 Session 컬럼을 골라 쓰므로 **수정 없이** 통과해야 한다.
 - [ ] **Step 5:** 커밋한다: `feat: 세션 entrypoint와 API 오류 이벤트 저장`
 
 ### Task 6: `sync --full`
@@ -344,6 +345,9 @@ export function shouldReplaceTitle(current: TitleSource | null, incoming: TitleS
   - 실제 DB에 `pnpm run sync -- --full`을 한다.
   - 대시보드 숫자가 PR 1 확인 때와 같은지 본다(API 오류 이벤트 수만 증가).
   - `Session`에서 `entrypoint = 'sdk-ts'`인 세션 수가 0단계 조사(12개 + 그 뒤 봇 작업)와 맞는지 본다.
+- [ ] **Step 7: 데모 스키마 갱신 (사람, 머지 직전)**
+  - 이 브랜치에서 `pnpm run demo:export` → `demo-snapshot.json`을 열어 남은 정보가 없는지 확인 → `pnpm run demo:push`.
+  - push를 마친 뒤 PR을 머지한다.
 
 ---
 
@@ -471,7 +475,9 @@ export function getJobDetail(db: PrismaClient, threadId: string): Promise<JobDet
   - 목록은 `lastActivityAt`이 `[from, to]` 안인 스레드를 최신순으로 낸다.
   - `failedOnly`이면 `lastStatus`가 `ok`·`running`이 아닌 것만 낸다.
   - `threadName`·`target`은 가장 최근 실행의 값을 쓴다.
-- **lastEvents**: 그 세션의 `TimelineEvent` 중 `timestamp`가 `[startedAt, endedAt ?? now]` 안인 것을 최신순으로 `LAST_EVENTS_LIMIT`개 가져와 오래된 순으로 뒤집는다.
+- **lastEvents**: 그 세션의 `TimelineEvent` 중 `timestamp`가 `[startedAt, 구간 끝]` 안인 것을 최신순으로 `LAST_EVENTS_LIMIT`개 가져와 오래된 순으로 뒤집는다.
+  - 구간 끝 = `endedAt` → 없고 interrupted면 `startedAt` 뒤의 첫 `AgentBoot.at` → 그것도 없으면 now
+  - 같은 스레드의 work 실행은 resume으로 같은 세션을 쓴다. 그래서 끝이 없는 실행의 구간을 now까지 잡으면 봇 재시작 뒤 이어진 다음 실행의 이벤트가 섞인다.
 - **API**
   - `GET /api/jobs?range=7d&failed=1` → `{ items: JobListItem[]; configured: boolean }`. `configured`는 `getAgentJobsFile()`이 값을 주는지다. 목록 화면이 빈 상태 문구를 고르는 데 쓴다.
   - `GET /api/jobs/[threadId]` → `JobDetail`
@@ -483,16 +489,19 @@ export function getJobDetail(db: PrismaClient, threadId: string): Promise<JobDet
   - 실행 3개인 스레드의 `runCount === 3`, `costUsd` 합
   - boot 이전에 시작해 끝 줄이 없는 실행 → `status === "interrupted"`
   - timeout 실행의 `lastEvents`: 구간 밖 이벤트는 빠지고, 구간 안 7개 중 마지막 5개가 오래된 순으로 나옴
+  - 같은 sessionId에서 interrupted 실행 → boot → 다음 실행 순서일 때, interrupted 실행의 `lastEvents`에 boot 이후 이벤트가 없음
+  - 기간 시작 전에 시작해 기간 안에 끝난 실행의 스레드가 목록에 나옴
   - `sessionId`가 있지만 `Session` 행이 없는 실행 → `sessionSynced === false`, `lastEvents === []`, throw 없음 (Review Focus)
   - routes: demo 모드에서 `/api/jobs`와 `/api/jobs/x`가 404, `AGENT_JOBS_FILE`이 비어 있으면 `/api/jobs`의 `configured === false`
 - [ ] **Step 2:** 실패를 확인한다.
-- [ ] **Step 3:** 구현한다. 스레드 묶기는 `JobRun.findMany`(기간 조건) 후 메모리에서 한다. 개인용 규모라 groupBy 최적화는 하지 않는다.
+- [ ] **Step 3:** 구현한다. 먼저 `startedAt` 또는 `endedAt`이 `[from, to]` 안인 실행의 `threadId`를 고르고, 그 스레드들의 실행을 전부 가져와 메모리에서 묶는다. 개인용 규모라 groupBy 최적화는 하지 않는다.
 - [ ] **Step 4:** 검증 명령을 통과시킨다.
 - [ ] **Step 5:** 커밋하고 devlog를 쓴다: `feat: job 목록·상세 쿼리와 API`
 - [ ] **Step 6: 사람이 확인**
   - `.env`에 `AGENT_JOBS_FILE`을 넣고 `pnpm run sync`를 한다.
   - `jobs.jsonl`의 start 줄 수와 `JobRun` 수가 같은지 본다.
   - PR 3에서 `kill -9`한 실행이 `/api/jobs/<threadId>`에서 `interrupted`로 나오는지 본다.
+- [ ] **Step 7: 데모 스키마 갱신 (사람, PR 4 머지 직전)**: Task 6 Step 7과 같은 순서로 `demo:export` → 검토 → `demo:push`를 하고 머지한다.
 
 ---
 
