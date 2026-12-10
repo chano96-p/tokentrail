@@ -96,10 +96,14 @@ export function parseLine(line: string): ParsedLine {
     cwd,
     gitBranch: asString(entry.gitBranch),
     cliVersion: asString(entry.version),
+    entrypoint: asString(entry.entrypoint),
     timestamp,
   };
   const message = asRecord(entry.message);
   const parentUuid = asString(entry.parentUuid);
+  // API 오류 응답도 assistant 줄로 남는다. 본문 블록만 보면 정상 응답과 구분되지 않는다.
+  const isApiError =
+    lineType === "assistant" && entry.isApiErrorMessage === true;
 
   const events: TimelineEventRecord[] = [];
   const pushEvent = (
@@ -117,7 +121,7 @@ export function parseLine(line: string): ParsedLine {
       kind,
       toolName: null,
       inputSummary: null,
-      isError: false,
+      isError: isApiError,
       contentLength: 0,
       preview: null,
       ...overrides,

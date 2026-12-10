@@ -82,3 +82,13 @@ test("섞인 두 세션을 나누고 각 세션 줄의 최소·최대 시각을 
     endedAt: new Date("2026-10-12T02:30:00Z"),
   });
 });
+
+test("entrypoint는 세션에서 처음 본 값을 남긴다", () => {
+  const { sessions } = normalizeSessionLines(
+    toLines([
+      { ...at(userText("a", "u1"), "01:00"), entrypoint: "sdk-ts" },
+      { ...at(userText("b", "u2"), "01:01"), entrypoint: "cli" },
+    ]),
+  );
+  expect(sessions.get("s1")?.entrypoint).toBe("sdk-ts");
+});

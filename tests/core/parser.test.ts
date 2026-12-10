@@ -222,3 +222,28 @@ test("assistant 줄에 message.id가 없으면 malformed", () => {
   const noId = { ...line, message: { ...line.message, id: undefined } };
   expect(parseLine(JSON.stringify(noId)).status).toBe("malformed");
 });
+
+test("entrypoint를 context에 담고, 없으면 null", () => {
+  expect(
+    ok(JSON.stringify({ ...userText("x"), entrypoint: "sdk-ts" })).context
+      ?.entrypoint,
+  ).toBe("sdk-ts");
+  expect(ok(JSON.stringify(userText("x"))).context?.entrypoint).toBeNull();
+});
+
+test("isApiErrorMessage인 assistant 줄의 이벤트는 모두 오류다", () => {
+  const r = ok(
+    JSON.stringify({
+      ...assistantLine({
+        id: "m0",
+        blocks: [
+          { type: "text", text: "API Error: 529" },
+          { type: "thinking", thinking: "x" },
+        ],
+      }),
+      isApiErrorMessage: true,
+    }),
+  );
+  expect(r.events).toHaveLength(2);
+  expect(r.events.every((e) => e.isError)).toBe(true);
+});

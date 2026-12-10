@@ -59,6 +59,7 @@ async function upsertSession(tx: Tx, sessionId: string, draft: SessionDraft) {
         titleSource: draft.titleSource,
         gitBranch: draft.gitBranch,
         cliVersion: draft.cliVersion,
+        entrypoint: draft.entrypoint,
         startedAt: draft.startedAt,
         endedAt: draft.endedAt,
       },
@@ -89,6 +90,7 @@ async function upsertSession(tx: Tx, sessionId: string, draft: SessionDraft) {
         : {}),
       gitBranch: existing.gitBranch ?? draft.gitBranch,
       cliVersion: existing.cliVersion ?? draft.cliVersion,
+      entrypoint: existing.entrypoint ?? draft.entrypoint,
     },
   });
 }

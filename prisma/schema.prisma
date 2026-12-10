@@ -22,6 +22,7 @@ model Session {
   titleSource      String?
   gitBranch        String?
   cliVersion       String?
+  entrypoint       String?
   startedAt        DateTime
   endedAt          DateTime
   inputTokens      Int             @default(0)

@@ -12,6 +12,7 @@ export type LineContext = {
   cwd: string;
   gitBranch: string | null;
   cliVersion: string | null;
+  entrypoint: string | null;
   timestamp: Date;
 };
 
