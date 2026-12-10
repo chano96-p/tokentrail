@@ -399,7 +399,18 @@ export function parseJobLine(line: string):
 
 export function runStatus(run: { outcome: string | null; startedAt: Date }, lastBootAt: Date | null): RunStatus;
 // outcome 있으면 그대로, 없으면 lastBootAt이 있고 startedAt < lastBootAt → interrupted, 아니면 running
+
+export type CostInput = { runId: string; kind: string; startedAt: Date; costUsd: number | null };
+export function runCosts(threadRuns: CostInput[]): Map<string, number | null>;
+// 한 스레드의 실행들을 받아 실행별 비용을 낸다. 규칙은 설계서 5.1 "costUsd는 누적값"
 ```
+
+- **`runCosts` 규칙** (`startedAt` 순으로 훑는다)
+  - `base` = 지금까지 `costUsd`가 있었던 마지막 `work` 실행의 값. 처음엔 없음.
+  - `work`: `costUsd - base`. `base`가 없거나 `costUsd < base`(세션이 새로 열림)면 `costUsd` 그대로. 그 뒤 `base = costUsd`.
+  - `pr`: 작업 세션을 분기하므로 `costUsd - base`(같은 예외). `base`는 바꾸지 않는다.
+  - 그 밖(`review`·`e2e`): 새 세션이라 `costUsd` 그대로.
+  - `costUsd`가 null이면 결과도 null이고 `base`도 그대로다.
 
 - [ ] **Step 1: 실패하는 테스트를 작성한다.**
   - 세 종류 줄이 각각 해석된다.
@@ -412,6 +423,11 @@ export function runStatus(run: { outcome: string | null; startedAt: Date }, last
     - outcome null, boot 이전 시작 → `"interrupted"`
     - outcome null, boot 이후 시작 → `"running"`
     - outcome null, boot 없음 → `"running"`
+  - `runCosts` (실제 기록에서 본 모양을 지어낸 값으로)
+    - work 1.0 → review 0.2 → work 1.5 → pr 2.3 → work 1.8 : 1.0, 0.2, 0.5, 0.8, 0.3
+    - 순서가 섞여 들어와도 `startedAt` 순으로 계산한다
+    - work 3.0 → work 0.4(새 세션) : 3.0, 0.4
+    - work 1.0 → work null(timeout) → work 1.6 : 1.0, null, 0.6
 - [ ] **Step 2:** 실패를 확인한다.
 - [ ] **Step 3:** 구현한다. parseLine의 `asString`·`asRecord` 방식을 따른다.
 - [ ] **Step 4:** 검증 명령을 통과시킨다.
@@ -471,14 +487,15 @@ export function runStatus(run: { outcome: string | null; startedAt: Date }, last
 export type JobListParams = { from: Date; to: Date; failedOnly: boolean };
 export type JobListItem = {
   threadId: string; threadName: string | null; target: string | null; // tag, 없으면 null("job 폴더")
-  runCount: number; lastStatus: RunStatus; lastActivityAt: string; costUsd: number;
+  runCount: number; lastStatus: RunStatus; lastActivityAt: string; costUsd: number; // runCosts 합(null은 0)
 };
 export function listJobs(db: PrismaClient, p: JobListParams): Promise<JobListItem[]>;
 
 export type JobRunView = {
   runId: string; kind: string; status: RunStatus;
   queuedAt: string | null; startedAt: string; endedAt: string | null;
-  sessionId: string | null; sessionSynced: boolean; sdkSubtype: string | null; costUsd: number | null;
+  sessionId: string | null; sessionSynced: boolean; sdkSubtype: string | null;
+  costUsd: number | null; // runCosts로 낸 이 실행의 비용. 기록된 누적값이 아니다
   lastEvents: TimelineEventView[]; // status가 ok·running이 아닐 때만 채움, 최대 LAST_EVENTS_LIMIT
 };
 export type JobDetail = {
@@ -504,7 +521,7 @@ export function getJobDetail(db: PrismaClient, threadId: string): Promise<JobDet
 
 - [ ] **Step 1: 실패하는 테스트를 작성한다** (`createTestDb`로 행을 직접 넣음)
   - 스레드 2개(하나는 마지막 실행이 timeout) → `failedOnly`에서 1개만 나옴
-  - 실행 3개인 스레드의 `runCount === 3`, `costUsd` 합
+  - 실행 3개인 스레드(work 1.0, review 0.2, work 1.5) → `runCount === 3`, 목록 `costUsd === 1.7`, 상세 실행별 `costUsd`가 1.0·0.2·0.5 (누적값을 그대로 더하면 2.7)
   - boot 이전에 시작해 끝 줄이 없는 실행 → `status === "interrupted"`
   - timeout 실행의 `lastEvents`: 구간 밖 이벤트는 빠지고, 구간 안 7개 중 마지막 5개가 오래된 순으로 나옴
   - 같은 sessionId에서 interrupted 실행 → boot → 다음 실행 순서일 때, interrupted 실행의 `lastEvents`에 boot 이후 이벤트가 없음

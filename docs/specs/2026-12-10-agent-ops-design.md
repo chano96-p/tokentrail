@@ -99,7 +99,7 @@
 | `sessionId` | SDK가 알려 준 세션 id. 세션이 열리기 전에 끝났으면 없다 |
 | `outcome` | 아래 표 |
 | `sdkSubtype` | SDK result의 subtype(예: `error_max_turns`). 그 밖에는 null |
-| `costUsd` | SDK가 준 `total_cost_usd`. 없으면 null |
+| `costUsd` | SDK가 준 `total_cost_usd`. 없으면 null. **세션 누적값이다**(아래) |
 
 | outcome | 판정 |
 |---|---|
@@ -118,6 +118,13 @@
 - **오류 메시지 원문은 쓰지 않는다.** 오류 텍스트에 회사 코드와 대화 내용이 섞일 수 있다(반목표).
 - **기록 쓰기는 job을 실패시키지 않는다.** 쓰기 예외는 `console.error`로 남기고 넘어간다(반목표).
 - 형식의 기준 문서는 agent-bot README의 한 절에 둔다. tokentrail 설계서는 그 절을 가리킨다.
+
+**`costUsd`는 누적값이다.** *(PR 1 실행 기록에서 발견, 2026-12-10 추가)*
+
+- SDK의 `total_cost_usd`는 `query()` 한 번의 누적값이다. resume하거나 분기한 세션은 transcript에 저장된 합계에서 이어 센다(SDK 타입 주석).
+- 그래서 같은 스레드의 `work` 실행은 실행마다 커지는 값을 남긴다(PR 1 스레드: 0.72 → 0.88 → 1.22 → … → 3.62). `pr`은 작업 세션을 분기하므로 그 시점 작업 세션 합계에서 이어진다. `review`·`e2e`는 새 세션이라 그 실행만의 값이다.
+- 봇은 SDK 값을 그대로 남기고(형식 v1 유지), tokentrail이 실행별 비용을 계산한다. 규칙은 계획서 Task 7 `runCosts`. 스레드 비용은 실행별 비용의 합이다.
+- 한계: 끝 줄에 `costUsd`가 없는 실행(timeout·중단)의 비용은 다음 `work` 실행의 차이에 섞여 들어갈 수 있다.
 
 ### 5.2 정규화 모듈 분리 (tokentrail `src/core/normalize`)
 
