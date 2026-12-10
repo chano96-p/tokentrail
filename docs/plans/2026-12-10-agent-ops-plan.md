@@ -103,13 +103,13 @@
 - Modify: `CLAUDE.md`
 - Create: `docs/plans/2026-12-10-agent-ops-plan.md` (이 문서)
 
-- [ ] **Step 1:** `CLAUDE.md`에 "## 2026-12-10 에이전트 운영 확장" 절을 추가한다.
+- [x] **Step 1:** `CLAUDE.md`에 "## 2026-12-10 에이전트 운영 확장" 절을 추가한다.
   - 설계서·계획서 경로
   - 분담: 전부 Claude가 구현하고 사용자가 리뷰한다
   - 실행 방식: "섞기", 위 표 요약
   - 기존 "실행 방식 C"는 2026-10-12 계획에만 적용된다는 한 줄
-- [ ] **Step 2:** `pnpm format:check` 통과를 확인한다.
-- [ ] **Step 3:** 커밋하고 `docs/agent-ops-design` 브랜치를 push해 PR을 연다. 사용자가 머지한다.
+- [x] **Step 2:** `pnpm format:check` 통과를 확인한다.
+- [x] **Step 3:** 커밋하고 `docs/agent-ops-design` 브랜치를 push해 PR을 연다. 사용자가 머지한다.
 
 ---
 
