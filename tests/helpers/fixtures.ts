@@ -78,3 +78,13 @@ export function userToolResult(o?: {
     },
   };
 }
+
+export function titleLine(
+  source: "ai" | "custom",
+  title: string,
+  sessionId = "s1",
+) {
+  return source === "custom"
+    ? { type: "custom-title", customTitle: title, sessionId }
+    : { type: "ai-title", aiTitle: title, sessionId };
+}
