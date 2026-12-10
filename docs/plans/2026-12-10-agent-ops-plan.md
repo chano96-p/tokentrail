@@ -168,6 +168,8 @@ export function outcomeFromResult(m: SDKResultMessage): { outcome: Outcome; sdkS
 - 열린 run은 `Map<runId, RunNote>`로 기억한다.
 - `endAllRunning` 뒤에 시작된 실행(종료 중 대기열에서 꺼낸 job)은 바로 `shutdown`으로 끝낸다.
 - 대기열 취소의 kind는 `work` 고정이 아니라 `enqueue`가 받은 실제 kind다.
+- 루프 단계 사이 취소는 다음 단계 함수가 불리지 않아서, `loopStoppedBefore`가 다음 단계 kind로 `start`·`end(cancelled)`를 직접 쓴다.
+- E2E dev 서버 기동 중 `!stop`·삭제는 `stopped`가 아니라 `cancelled`다(Claude 실행 전).
 - `outcome`은 SDK 결과 기준이다. 결과 형식(JSON 스키마)을 읽지 못해도 SDK가 성공이면 `ok`다(`review`·`e2e`·`pr` 모두).
 - 형식의 기준은 agent-bot README "실행 기록(jobs.jsonl)" 절이다. 필수 필드 규칙이 그곳에 있다.
 
@@ -180,6 +182,7 @@ export function outcomeFromResult(m: SDKResultMessage): { outcome: Outcome; sdkS
   - `쓰기 실패`: 존재하지 않는 폴더 경로(`/nonexistent/dir/jobs.jsonl`)에서 `boot`·`start`·`end`가 throw하지 않음 (Review Focus)
   - `outcomeFromAbort`: 네 이유와 `undefined` → exception
   - `outcomeFromResult`: 세 경우(기존 `result.test.ts`의 `msg` 헬퍼 방식)
+  - (구현에서 추가) note 값이 shutdown 끝 줄에 들어감 · end 값이 note보다 우선 · `endAllRunning` 뒤 start는 바로 shutdown · 모르는 runId의 note·end는 무시
 - [x] **Step 2:** `pnpm test`를 실행해 실패하는지 확인한다(모듈 없음).
 - [x] **Step 3:** `src/jobs.ts`를 구현한다.
   - 줄마다 `appendFileSync(file, JSON.stringify(obj) + "\n")`를 쓴다.
@@ -199,7 +202,7 @@ export function outcomeFromResult(m: SDKResultMessage): { outcome: Outcome; sdkS
 
 **Interfaces:**
 - Consumes: Task 1의 `jobLog`, `outcomeFromAbort`, `outcomeFromResult`
-- Produces: `RunResult`에 `outcome: Outcome; sdkSubtype: string | null` 추가
+- Produces: `RunResult`에 `outcome: Outcome; sdkSubtype: string | null` 추가. (구현에서 추가) `runClaude` 옵션 `onSession?: (sessionId: string) => void`, `describeChanges`에 `thread` 인자
 
 - [x] **Step 1: abort 이유를 넘긴다.**
   - `runner.ts` 타이머: `abort.abort("timeout")`
@@ -216,7 +219,7 @@ export function outcomeFromResult(m: SDKResultMessage): { outcome: Outcome; sdkS
     - 실행 후 → `result.outcome`
   - `reviewOnce` → `kind:"review"`, `runE2E` → `kind:"e2e"`. dev 서버 기동 실패는 `prep_failed`.
   - 대기열에서 취소된 경우(`enqueue`의 `stopIfRequested`): `start`와 `end(cancelled)`를 연달아 쓴다. kind는 `enqueue`가 받은 실제 kind다.
-  - 자동 리뷰 루프는 단계마다 `workOnce`·`reviewOnce`를 부르므로 따로 할 일이 없다. 단계 사이 `!stop`은 다음 단계 함수가 시작하자마자 `cancelled`로 끝난다.
+  - 자동 리뷰 루프는 단계마다 `workOnce`·`reviewOnce`를 부른다. 단계 사이 `!stop`이면 다음 단계 함수가 불리지 않으므로, `loopStoppedBefore(thread, next)`가 다음 단계 kind로 `start`와 `end(cancelled)`를 연달아 쓴다(구현에서 추가).
   - 모든 경로에서 `end`가 정확히 한 번 불리도록 `try/finally`로 감싼다.
 - [x] **Step 3: boot와 종료를 처리한다.**
   - `jobLog.boot()`은 `client.login` 직전에 부른다.
@@ -399,7 +402,7 @@ export function runStatus(run: { outcome: string | null; startedAt: Date }, last
   - 세 종류 줄이 각각 해석된다.
   - `v: 2` → malformed (Review Focus)
   - 모르는 outcome `"exploded"` → malformed (Review Focus)
-  - 필수 필드(runId, at) 없음 → malformed
+  - 필수 필드 없음 → malformed (agent-bot README 기준: 모든 줄 `v`·`event`·`at`, start `runId`·`threadId`·`kind`, end `runId`·`outcome`)
   - 깨진 JSON → malformed
   - `runStatus`
     - outcome `"timeout"` → `"timeout"`
