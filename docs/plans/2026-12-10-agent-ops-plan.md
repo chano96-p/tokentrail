@@ -122,6 +122,7 @@
 
 **Files:**
 - Create: `src/jobs.ts`
+- Create: `src/jobLog.ts` (구현에서 추가: `export const jobLog = new JobLog(path.join(config.root, "jobs.jsonl"))`)
 - Test: `src/jobs.test.ts`
 
 **Interfaces:**
@@ -147,8 +148,9 @@ export class JobLog {
   constructor(file: string, now?: () => Date);
   boot(): void;
   start(s: RunStart): string; // runId(crypto.randomUUID())
-  end(runId: string, e: RunEnd): void; // 이미 끝났거나 모르는 runId면 아무것도 안 함
-  endAllRunning(outcome: "shutdown"): void;
+  note(runId: string, info: Omit<RunEnd, "outcome">): void; // 구현에서 추가. 실행 중 알게 된 값을 모아 둔다
+  end(runId: string, e: RunEnd): void; // 이미 끝났거나 모르는 runId면 아무것도 안 함. 넘기지 않은 값은 note 값을 쓴다
+  endAllRunning(outcome: "shutdown"): void; // 이후의 start는 바로 shutdown으로 끝낸다(구현에서 추가)
 }
 
 export function outcomeFromAbort(reason: unknown): Outcome;
@@ -157,9 +159,17 @@ export function outcomeFromAbort(reason: unknown): Outcome;
 export function outcomeFromResult(m: SDKResultMessage): { outcome: Outcome; sdkSubtype: string | null };
 // subtype≠success → sdk_error + subtype, success && is_error → api_error, 그 밖 → ok
 
-// 구현에서 달라진 점: jobLog 인스턴스는 src/jobLog.ts에 둔다(config.ts가 봇 토큰을 요구해 jobs.ts를 테스트할 수 없게 되므로).
-// note(runId, info)로 실행 중 알게 된 workspace·sessionId를 모아 두고, end·endAllRunning이 그 값을 끝 줄에 쓴다.
 ```
+
+**구현에서 달라진 점** (리뷰 반영 포함, chano96-p/discord-agent-bot#1)
+
+- `jobLog` 인스턴스는 `src/jobs.ts`가 아니라 `src/jobLog.ts`에 둔다. `config.ts`가 import 시점에 봇 토큰을 요구해서 같은 파일에 두면 테스트가 돌지 않는다.
+- `note`를 추가했다. 종료 핸들러는 runId만 알아서, `shutdown` 끝 줄에 작업 공간·세션 id를 채우려면 실행 도중 알게 된 값을 모아 둬야 한다(실제 봇 확인에서 발견).
+- 열린 run은 `Map<runId, RunNote>`로 기억한다.
+- `endAllRunning` 뒤에 시작된 실행(종료 중 대기열에서 꺼낸 job)은 바로 `shutdown`으로 끝낸다.
+- 대기열 취소의 kind는 `work` 고정이 아니라 `enqueue`가 받은 실제 kind다.
+- `outcome`은 SDK 결과 기준이다. 결과 형식(JSON 스키마)을 읽지 못해도 SDK가 성공이면 `ok`다(`review`·`e2e`·`pr` 모두).
+- 형식의 기준은 agent-bot README "실행 기록(jobs.jsonl)" 절이다. 필수 필드 규칙이 그곳에 있다.
 
 - [x] **Step 1: 실패하는 테스트 작성** (`src/jobs.test.ts`, `node:test`, 임시 폴더 파일)
   - `boot 줄`: `{"v":1,"event":"boot","at":<now ISO>}` 한 줄
@@ -173,7 +183,7 @@ export function outcomeFromResult(m: SDKResultMessage): { outcome: Outcome; sdkS
 - [x] **Step 2:** `pnpm test`를 실행해 실패하는지 확인한다(모듈 없음).
 - [x] **Step 3:** `src/jobs.ts`를 구현한다.
   - 줄마다 `appendFileSync(file, JSON.stringify(obj) + "\n")`를 쓴다.
-  - 열린 run은 `Map<runId, true>`로 기억한다.
+  - 열린 run은 `Map<runId, RunNote>`로 기억한다(위 "구현에서 달라진 점").
   - 쓰기 예외는 `console.error`로만 남긴다.
   - `null`·`undefined` 필드는 줄에서 뺀다. 단 `sdkSubtype`·`costUsd`는 `null`로 남긴다(설계서 예시와 같게).
 - [x] **Step 4:** `pnpm test && pnpm typecheck`가 통과하는지 확인한다.
@@ -205,7 +215,7 @@ export function outcomeFromResult(m: SDKResultMessage): { outcome: Outcome; sdkS
     - 준비 중 `!stop` → `cancelled`
     - 실행 후 → `result.outcome`
   - `reviewOnce` → `kind:"review"`, `runE2E` → `kind:"e2e"`. dev 서버 기동 실패는 `prep_failed`.
-  - 대기열에서 취소된 경우(`enqueue`의 `stopIfRequested`): `start`와 `end(cancelled)`를 연달아 쓴다. kind는 `work`로 둔다(대기열은 작업 요청만 들어온다).
+  - 대기열에서 취소된 경우(`enqueue`의 `stopIfRequested`): `start`와 `end(cancelled)`를 연달아 쓴다. kind는 `enqueue`가 받은 실제 kind다.
   - 자동 리뷰 루프는 단계마다 `workOnce`·`reviewOnce`를 부르므로 따로 할 일이 없다. 단계 사이 `!stop`은 다음 단계 함수가 시작하자마자 `cancelled`로 끝난다.
   - 모든 경로에서 `end`가 정확히 한 번 불리도록 `try/finally`로 감싼다.
 - [x] **Step 3: boot와 종료를 처리한다.**
@@ -227,7 +237,8 @@ export function outcomeFromResult(m: SDKResultMessage): { outcome: Outcome; sdkS
   3. 실행 중 `launchctl kickstart -k gui/$(id -u)/com.agent-bot`을 하면 `shutdown` 끝 줄과 새 `boot` 줄이 생기는지 본다.
   4. 실행 중 봇 프로세스에 `kill -9`를 하면 시작 줄만 남는지 본다.
   5. 끝나면 `JOB_TIMEOUT_SEC`를 원래대로 돌린다.
-- [x] **Step 7:** 커밋하고 PR을 연다. devlog에 확인 결과를 남긴다. 사용자가 머지하면 봇을 main으로 재시작한다.
+- [x] **Step 7:** 커밋하고 PR을 연다. devlog에 확인 결과를 남긴다.
+- [ ] **Step 8:** chano96-p/discord-agent-bot#1 머지 후 봇을 main으로 재시작하고, `jobs.jsonl`에 새 `boot` 줄이 생겼는지 확인한다(PR 1 스레드를 열기 전).
 
 ---
 

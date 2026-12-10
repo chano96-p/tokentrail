@@ -85,6 +85,8 @@
 
 - 종료 핸들러가 실행 중인 run마다 `outcome: "shutdown"` 끝 줄을 동기(`appendFileSync`)로 쓰고 나서 exit한다.
 - 같은 run에 끝 줄이 두 번 써지지 않게 한다.
+- 끝 줄에는 그때까지 알게 된 `jobId`·`workspace`·`tag`·`cwd`·`sessionId`를 채운다. 상세 화면이 이 값으로 멈추기 전 마지막 동작을 찾는다.
+- 종료 중에 대기열에서 시작된 실행도 바로 `shutdown`으로 끝낸다.
 - 크래시처럼 핸들러가 돌지 못한 경우만 시작 줄만 남아 `interrupted`가 된다. 의도한 재시작과 사고를 구분할 수 있다.
 
 | 필드 | 설명 |
