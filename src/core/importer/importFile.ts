@@ -1,9 +1,12 @@
 import path from "node:path";
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { parseLine } from "../parser/parseLine";
+import {
+  normalizeSessionLines,
+  shouldReplaceTitle,
+  type SessionDraft,
+} from "../normalize/sessions";
 import type {
   ApiCallRecord,
-  LineContext,
   TimelineEventRecord,
   TitleSource,
 } from "../parser/types";
@@ -20,18 +23,6 @@ export type FileImportResult = {
 
 type Tx = Prisma.TransactionClient;
 
-type SessionDraft = {
-  context: LineContext | null;
-  gitBranch: string | null;
-  cliVersion: string | null;
-  startedAt: Date | null;
-  endedAt: Date | null;
-  title: string | null;
-  titleSource: TitleSource | null;
-  apiCalls: Map<string, ApiCallRecord>;
-  events: Map<string, TimelineEventRecord>;
-};
-
 // 수십 MB짜리 세션 파일은 한 트랜잭션에서 수만 행을 넣는다. Prisma 기본값(5초)으로는 부족하다.
 const TRANSACTION_TIMEOUT_MS = 120_000;
 // SQLite가 한 쿼리에 받는 바인딩 변수 수에 한도가 있어 IN 조건을 나눠 보낸다.
@@ -43,81 +34,6 @@ function chunk<T>(items: T[], size: number): T[][] {
     chunks.push(items.slice(i, i + size));
   }
   return chunks;
-}
-
-function emptyDraft(): SessionDraft {
-  return {
-    context: null,
-    gitBranch: null,
-    cliVersion: null,
-    startedAt: null,
-    endedAt: null,
-    title: null,
-    titleSource: null,
-    apiCalls: new Map(),
-    events: new Map(),
-  };
-}
-
-// custom-title은 사용자가 직접 붙인 제목이라 ai-title이 덮어쓰지 못한다.
-function shouldReplaceTitle(
-  current: TitleSource | null,
-  incoming: TitleSource,
-): boolean {
-  return incoming === "custom" || current !== "custom";
-}
-
-function collectDrafts(lines: string[]) {
-  const drafts = new Map<string, SessionDraft>();
-  let skippedLines = 0;
-
-  for (const line of lines) {
-    const parsed = parseLine(line);
-    if (parsed.status === "malformed") {
-      skippedLines++;
-      continue;
-    }
-    if (parsed.status === "ignored") continue;
-
-    let draft = drafts.get(parsed.sessionId);
-    if (!draft) {
-      draft = emptyDraft();
-      drafts.set(parsed.sessionId, draft);
-    }
-
-    const { context } = parsed;
-    if (context) {
-      // 세션 도중 cwd가 바뀌어도 처음 본 프로젝트에 남긴다.
-      draft.context ??= context;
-      draft.gitBranch ??= context.gitBranch;
-      draft.cliVersion ??= context.cliVersion;
-      if (!draft.startedAt || context.timestamp < draft.startedAt) {
-        draft.startedAt = context.timestamp;
-      }
-      if (!draft.endedAt || context.timestamp > draft.endedAt) {
-        draft.endedAt = context.timestamp;
-      }
-    }
-
-    if (
-      parsed.title !== null &&
-      parsed.titleSource !== null &&
-      shouldReplaceTitle(draft.titleSource, parsed.titleSource)
-    ) {
-      draft.title = parsed.title;
-      draft.titleSource = parsed.titleSource;
-    }
-
-    // 같은 message.id가 블록마다 여러 줄로 나뉘어 있어 처음 들어온 값만 남긴다.
-    if (parsed.apiCall && !draft.apiCalls.has(parsed.apiCall.messageId)) {
-      draft.apiCalls.set(parsed.apiCall.messageId, parsed.apiCall);
-    }
-    for (const event of parsed.events) {
-      if (!draft.events.has(event.uuid)) draft.events.set(event.uuid, event);
-    }
-  }
-
-  return { drafts, skippedLines };
 }
 
 async function upsertSession(tx: Tx, sessionId: string, draft: SessionDraft) {
@@ -303,7 +219,7 @@ export async function importFile(
       skippedLines: 0,
     };
   }
-  const { drafts, skippedLines } = collectDrafts(lines);
+  const { sessions: drafts, skippedLines } = normalizeSessionLines(lines);
 
   const counts = await db.$transaction(
     async (tx) => {

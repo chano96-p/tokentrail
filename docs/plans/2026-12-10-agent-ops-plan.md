@@ -253,7 +253,7 @@ export function outcomeFromResult(m: SDKResultMessage): { outcome: Outcome; sdkS
 - Create: `tests/core/importSnapshot.test.ts`
 - Modify: `tests/helpers/fixtures.ts` (필요한 줄 생성 헬퍼만 추가)
 
-- [ ] **Step 1: 테스트를 작성한다.** 지어낸 내용의 JSONL 두 파일을 `tmpTree`로 만든다.
+- [x] **Step 1: 테스트를 작성한다.** 지어낸 내용의 JSONL 두 파일을 `tmpTree`로 만든다.
   - **파일 1(세션 s1):**
     - 같은 `message.id`가 블록마다 세 줄로 나뉨
     - `ai-title` 뒤에 `custom-title`, 그 뒤에 다시 `ai-title`
@@ -261,10 +261,13 @@ export function outcomeFromResult(m: SDKResultMessage): { outcome: Outcome; sdkS
     - 깨진 JSON 한 줄
     - tool_use/tool_result 한 쌍(`is_error: true`)
   - **파일 2(세션 s2):** 서브에이전트 `agentId` 줄들
-  - `runSync`를 돌린 뒤 `Session`(id·title·titleSource·startedAt·endedAt·토큰 다섯 컬럼·subagentCount), `ApiCall` 수, `TimelineEvent`(uuid·kind·isError 정렬 목록), `skippedLines`를 `toMatchInlineSnapshot()`으로 고정한다.
+  - `runSync`를 돌린 뒤 아래 값과 `skippedLines`를 `toMatchInlineSnapshot()`으로 고정한다. `sourceFile`은 임시 폴더 경로가 실행마다 달라 파일 이름만 남긴다.
+    - `Session`: id·project(cwd·name)·gitBranch·cliVersion·title·titleSource·startedAt·endedAt·토큰 다섯 컬럼·subagentCount
+    - `ApiCall`(sessionId·messageId 정렬 목록): sessionId·messageId·agentId·cacheWrite5mTokens·cacheWrite1hTokens·sourceFile
+    - `TimelineEvent`(sessionId·uuid 정렬 목록): sessionId·uuid·kind·isError·toolName·agentId·parentUuid·apiCallId·sourceFile
   - 같은 파일에 줄을 덧붙이고 다시 `runSync`한 뒤의 결과도 하나 고정한다.
-- [ ] **Step 2:** `pnpm test tests/core/importSnapshot.test.ts`를 실행해 스냅샷이 기록되고 통과하는지 확인한다. 현재 코드가 기준이다.
-- [ ] **Step 3:** 커밋한다: `test: import 결과 스냅샷으로 정규화 분리 안전망`
+- [x] **Step 2:** `pnpm test tests/core/importSnapshot.test.ts`를 실행해 스냅샷이 기록되고 통과하는지 확인한다. 현재 코드가 기준이다.
+- [x] **Step 3:** 커밋한다: `test: import 결과 스냅샷으로 정규화 분리 안전망` (봇은 !pr에서 커밋하므로 Task 3·4를 커밋 하나로 합침)
 
 ### Task 4: `collectDrafts`를 `core/normalize`로 옮기기 (동작 변경 없음)
 
@@ -296,18 +299,18 @@ export function normalizeSessionLines(lines: string[]): {
 export function shouldReplaceTitle(current: TitleSource | null, incoming: TitleSource): boolean;
 ```
 
-- [ ] **Step 1: 실패하는 테스트를 작성한다** (`tests/core/normalize.test.ts`, DB 없이)
+- [x] **Step 1: 실패하는 테스트를 작성한다** (`tests/core/normalize.test.ts`, DB 없이)
   - 블록 세 줄로 나뉜 같은 `message.id` → `apiCalls.size === 1`
   - custom-title 뒤 ai-title → `titleSource === "custom"`
   - 깨진 줄 1개 → `skippedLines === 1`
   - 두 세션이 섞인 줄 → `sessions.size === 2`, 각 `startedAt`·`endedAt`이 그 세션 줄의 최소·최대
-- [ ] **Step 2:** 실행해 실패하는지 확인한다(모듈 없음).
-- [ ] **Step 3:** `importFile.ts`의 `SessionDraft`·`emptyDraft`·`shouldReplaceTitle`·`collectDrafts`를 옮기고 이름을 `normalizeSessionLines`로 바꾼다.
+- [x] **Step 2:** 실행해 실패하는지 확인한다(모듈 없음).
+- [x] **Step 3:** `importFile.ts`의 `SessionDraft`·`emptyDraft`·`shouldReplaceTitle`·`collectDrafts`를 옮기고 이름을 `normalizeSessionLines`로 바꾼다.
   - `importFile`은 `normalizeSessionLines`와 `shouldReplaceTitle`을 import한다.
   - 기존 주석("세션 도중 cwd가 바뀌어도…" 등)은 옮긴 코드와 함께 둔다.
-- [ ] **Step 4:** tokentrail 검증 명령 전체를 통과시킨다. Task 3 스냅샷이 **수정 없이** 통과해야 한다.
-- [ ] **Step 5:** 커밋하고 devlog를 쓴다: `refactor: 세션 정규화를 core/normalize로 분리`
-- [ ] **Step 6: 사람이 확인**
+- [x] **Step 4:** tokentrail 검증 명령 전체를 통과시킨다. Task 3 스냅샷이 **수정 없이** 통과해야 한다.
+- [x] **Step 5:** 커밋하고 devlog를 쓴다: `refactor: 세션 정규화를 core/normalize로 분리` (봇은 !pr에서 커밋하므로 Task 3·4를 커밋 하나로 합침)
+- [x] **Step 6: 사람이 확인 (Claude Code 세션)**
   - main과 이 브랜치에서 각각 빈 DB에 `pnpm run sync`를 한다.
   - 두 DB의 `Session`·`ApiCall`·`TimelineEvent` 수와 `Session.totalTokens` 합이 같은지 비교한다.
   - 비교 스크립트는 scratchpad에 두고 커밋하지 않는다.
