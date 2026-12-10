@@ -157,10 +157,11 @@ export function outcomeFromAbort(reason: unknown): Outcome;
 export function outcomeFromResult(m: SDKResultMessage): { outcome: Outcome; sdkSubtype: string | null };
 // subtype≠success → sdk_error + subtype, success && is_error → api_error, 그 밖 → ok
 
-export const jobLog: JobLog; // path.join(config.root, "jobs.jsonl")
+// 구현에서 달라진 점: jobLog 인스턴스는 src/jobLog.ts에 둔다(config.ts가 봇 토큰을 요구해 jobs.ts를 테스트할 수 없게 되므로).
+// note(runId, info)로 실행 중 알게 된 workspace·sessionId를 모아 두고, end·endAllRunning이 그 값을 끝 줄에 쓴다.
 ```
 
-- [ ] **Step 1: 실패하는 테스트 작성** (`src/jobs.test.ts`, `node:test`, 임시 폴더 파일)
+- [x] **Step 1: 실패하는 테스트 작성** (`src/jobs.test.ts`, `node:test`, 임시 폴더 파일)
   - `boot 줄`: `{"v":1,"event":"boot","at":<now ISO>}` 한 줄
   - `start 줄`: 반환한 runId, threadId, kind, `queuedAt`·`at`이 ISO로 들어감
   - `end 줄`: worktree 작업 공간이면 `jobId`·`workspace:"worktree"`·`tag`·`cwd`가 있음. job 모드면 `tag`가 없음
@@ -169,14 +170,14 @@ export const jobLog: JobLog; // path.join(config.root, "jobs.jsonl")
   - `쓰기 실패`: 존재하지 않는 폴더 경로(`/nonexistent/dir/jobs.jsonl`)에서 `boot`·`start`·`end`가 throw하지 않음 (Review Focus)
   - `outcomeFromAbort`: 네 이유와 `undefined` → exception
   - `outcomeFromResult`: 세 경우(기존 `result.test.ts`의 `msg` 헬퍼 방식)
-- [ ] **Step 2:** `pnpm test`를 실행해 실패하는지 확인한다(모듈 없음).
-- [ ] **Step 3:** `src/jobs.ts`를 구현한다.
+- [x] **Step 2:** `pnpm test`를 실행해 실패하는지 확인한다(모듈 없음).
+- [x] **Step 3:** `src/jobs.ts`를 구현한다.
   - 줄마다 `appendFileSync(file, JSON.stringify(obj) + "\n")`를 쓴다.
   - 열린 run은 `Map<runId, true>`로 기억한다.
   - 쓰기 예외는 `console.error`로만 남긴다.
   - `null`·`undefined` 필드는 줄에서 뺀다. 단 `sdkSubtype`·`costUsd`는 `null`로 남긴다(설계서 예시와 같게).
-- [ ] **Step 4:** `pnpm test && pnpm typecheck`가 통과하는지 확인한다.
-- [ ] **Step 5:** 커밋한다: `feat: 실행 기록(jobs.jsonl) 쓰기와 outcome 판정`
+- [x] **Step 4:** `pnpm test && pnpm typecheck`가 통과하는지 확인한다.
+- [x] **Step 5:** 커밋한다: `feat: 실행 기록(jobs.jsonl) 쓰기와 outcome 판정`
 
 ### Task 2: 봇 흐름에 기록 연결
 
@@ -190,14 +191,14 @@ export const jobLog: JobLog; // path.join(config.root, "jobs.jsonl")
 - Consumes: Task 1의 `jobLog`, `outcomeFromAbort`, `outcomeFromResult`
 - Produces: `RunResult`에 `outcome: Outcome; sdkSubtype: string | null` 추가
 
-- [ ] **Step 1: abort 이유를 넘긴다.**
+- [x] **Step 1: abort 이유를 넘긴다.**
   - `runner.ts` 타이머: `abort.abort("timeout")`
   - `!stop`: `ctrl?.abort("stop")`
   - `onThreadDelete`: `abort("thread_deleted")`
   - 종료 핸들러: `abort("shutdown")`
   - `runClaude`의 catch는 `abort.signal.aborted`일 때 `outcomeFromAbort(abort.signal.reason)`, 아니면 `exception`으로 정한다. result 메시지를 받았으면 `outcomeFromResult`를 쓴다.
   - `describeChanges`의 타이머도 `"timeout"`을 넘긴다.
-- [ ] **Step 2: 실행마다 start/end를 쓴다.**
+- [x] **Step 2: 실행마다 start/end를 쓴다.**
   - `enqueue`가 `queuedAt`을 `Map<threadId, Date>`에 두고, 작업이 시작될 때 꺼낸다.
   - `workOnce`는 함수 시작(작업 공간 준비 전)에 `start({kind:"work"})`를 쓴다.
     - `prepareWorkspace` 예외 → `prep_failed`
@@ -207,17 +208,17 @@ export const jobLog: JobLog; // path.join(config.root, "jobs.jsonl")
   - 대기열에서 취소된 경우(`enqueue`의 `stopIfRequested`): `start`와 `end(cancelled)`를 연달아 쓴다. kind는 `work`로 둔다(대기열은 작업 요청만 들어온다).
   - 자동 리뷰 루프는 단계마다 `workOnce`·`reviewOnce`를 부르므로 따로 할 일이 없다. 단계 사이 `!stop`은 다음 단계 함수가 시작하자마자 `cancelled`로 끝난다.
   - 모든 경로에서 `end`가 정확히 한 번 불리도록 `try/finally`로 감싼다.
-- [ ] **Step 3: boot와 종료를 처리한다.**
+- [x] **Step 3: boot와 종료를 처리한다.**
   - `jobLog.boot()`은 `client.login` 직전에 부른다.
   - 종료 핸들러는 `jobLog.endAllRunning("shutdown")`를 abort보다 먼저 부른다.
   - 이후 `runClaude`의 늦은 `end`는 `JobLog`가 무시한다(Task 1의 "end 두 번" 동작).
-- [ ] **Step 4: README에 "실행 기록(jobs.jsonl)" 절을 추가한다.**
+- [x] **Step 4: README에 "실행 기록(jobs.jsonl)" 절을 추가한다.**
   - 위치와 세 줄 종류
   - 필드 표와 outcome 표(설계서 5.1과 같은 값)
   - "오류 원문은 쓰지 않는다"
   - "끝 줄 없는 실행의 판정은 읽는 쪽이 boot로 한다"
-- [ ] **Step 5:** `pnpm test && pnpm typecheck`를 통과시킨다.
-- [ ] **Step 6: 사람이 확인 (Claude Code 세션)**
+- [x] **Step 5:** `pnpm test && pnpm typecheck`를 통과시킨다.
+- [x] **Step 6: 사람이 확인 (Claude Code 세션)**
   1. launchd 봇을 이 브랜치로 재시작하고, 테스트 채널에서 아래 세 가지를 돌린다.
      - 정상 job 1회
      - `!stop` 1회
@@ -226,7 +227,7 @@ export const jobLog: JobLog; // path.join(config.root, "jobs.jsonl")
   3. 실행 중 `launchctl kickstart -k gui/$(id -u)/com.agent-bot`을 하면 `shutdown` 끝 줄과 새 `boot` 줄이 생기는지 본다.
   4. 실행 중 봇 프로세스에 `kill -9`를 하면 시작 줄만 남는지 본다.
   5. 끝나면 `JOB_TIMEOUT_SEC`를 원래대로 돌린다.
-- [ ] **Step 7:** 커밋하고 PR을 연다. devlog에 확인 결과를 남긴다. 사용자가 머지하면 봇을 main으로 재시작한다.
+- [x] **Step 7:** 커밋하고 PR을 연다. devlog에 확인 결과를 남긴다. 사용자가 머지하면 봇을 main으로 재시작한다.
 
 ---
 
