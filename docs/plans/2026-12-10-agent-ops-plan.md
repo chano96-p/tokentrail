@@ -241,7 +241,7 @@ export function outcomeFromResult(m: SDKResultMessage): { outcome: Outcome; sdkS
   4. 실행 중 봇 프로세스에 `kill -9`를 하면 시작 줄만 남는지 본다.
   5. 끝나면 `JOB_TIMEOUT_SEC`를 원래대로 돌린다.
 - [x] **Step 7:** 커밋하고 PR을 연다. devlog에 확인 결과를 남긴다.
-- [ ] **Step 8:** chano96-p/discord-agent-bot#1 머지 후 봇을 main으로 재시작하고, `jobs.jsonl`에 새 `boot` 줄이 생겼는지 확인한다(PR 1 스레드를 열기 전).
+- [x] **Step 8:** chano96-p/discord-agent-bot#1 머지 후 봇을 main으로 재시작하고, `jobs.jsonl`에 새 `boot` 줄이 생겼는지 확인한다(PR 1 스레드를 열기 전).
 
 ---
 
