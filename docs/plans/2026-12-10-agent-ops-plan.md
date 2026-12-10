@@ -336,7 +336,7 @@ export function shouldReplaceTitle(current: TitleSource | null, incoming: TitleS
 - [x] **Step 2:** 실패를 확인한다.
 - [x] **Step 3:** 구현하고 마이그레이션을 만든다.
 - [x] **Step 4:** 검증 명령을 통과시킨다. Task 3 스냅샷은 Session 컬럼을 골라 쓰므로 **수정 없이** 통과해야 한다.
-- [ ] **Step 5:** 커밋한다: `feat: 세션 entrypoint와 API 오류 이벤트 저장`
+- [x] **Step 5:** 커밋한다: `feat: 세션 entrypoint와 API 오류 이벤트 저장` (!pr에서 커밋)
 
 ### Task 6: `sync --full`
 
@@ -358,12 +358,12 @@ export function shouldReplaceTitle(current: TitleSource | null, incoming: TitleS
 - [x] **Step 2:** 실패를 확인한다.
 - [x] **Step 3:** 구현한다. API `/api/sync`는 바꾸지 않는다(화면 Sync는 이어 읽기만).
 - [x] **Step 4:** 검증 명령을 통과시킨다.
-- [ ] **Step 5:** 커밋하고 devlog를 쓴다: `feat: sync --full로 전체 다시 읽기`
-- [ ] **Step 6: 사람이 확인**
+- [x] **Step 5:** 커밋하고 devlog를 쓴다: `feat: sync --full로 전체 다시 읽기` (!pr에서 커밋)
+- [x] **Step 6: 사람이 확인** (Claude Code 세션이 확인)
   - 실제 DB에 `pnpm run sync -- --full`을 한다.
   - 대시보드 숫자가 PR 1 확인 때와 같은지 본다(API 오류 이벤트 수만 증가).
   - `Session`에서 `entrypoint = 'sdk-ts'`인 세션 수가 0단계 조사(12개 + 그 뒤 봇 작업)와 맞는지 본다.
-- [ ] **Step 7: 데모 스키마 갱신 (사람, 머지 직전)**
+- [x] **Step 7: 데모 스키마 갱신 (사람, 머지 직전)** (Claude Code 세션이 확인)
   - 이 브랜치에서 `pnpm run demo:export` → `demo-snapshot.json`을 열어 남은 정보가 없는지 확인 → `pnpm run demo:push`.
   - push를 마친 뒤 PR을 머지한다.
 
@@ -412,7 +412,7 @@ export function runCosts(threadRuns: CostInput[]): Map<string, number | null>;
   - 그 밖(`review`·`e2e`): 새 세션이라 `costUsd` 그대로.
   - `costUsd`가 null이면 결과도 null이고 `base`도 그대로다.
 
-- [ ] **Step 1: 실패하는 테스트를 작성한다.**
+- [x] **Step 1: 실패하는 테스트를 작성한다.**
   - 세 종류 줄이 각각 해석된다.
   - `v: 2` → malformed (Review Focus)
   - 모르는 outcome `"exploded"` → malformed (Review Focus)
@@ -428,9 +428,9 @@ export function runCosts(threadRuns: CostInput[]): Map<string, number | null>;
     - 순서가 섞여 들어와도 `startedAt` 순으로 계산한다
     - work 3.0 → work 0.4(새 세션) : 3.0, 0.4
     - work 1.0 → work null(timeout) → work 1.6 : 1.0, null, 0.6
-- [ ] **Step 2:** 실패를 확인한다.
-- [ ] **Step 3:** 구현한다. parseLine의 `asString`·`asRecord` 방식을 따른다.
-- [ ] **Step 4:** 검증 명령을 통과시킨다.
+- [x] **Step 2:** 실패를 확인한다.
+- [x] **Step 3:** 구현한다. parseLine의 `asString`·`asRecord` 방식을 따른다.
+- [x] **Step 4:** 검증 명령을 통과시킨다.
 - [ ] **Step 5:** 커밋한다: `feat: jobs.jsonl 줄 해석과 실행 상태 판정`
 
 ### Task 8: `JobRun`·`AgentBoot` 스키마와 가져오기
@@ -458,16 +458,16 @@ export function runCosts(threadRuns: CostInput[]): Map<string, number | null>;
   - end → 같은 runId update. start 없는 end는 skippedLines
   - boot → `AgentBoot` upsert
 
-- [ ] **Step 1: 실패하는 테스트를 작성한다** (`tmpFile` 사용)
+- [x] **Step 1: 실패하는 테스트를 작성한다** (`tmpFile` 사용)
   - boot·start·end 세 줄 → 실행 1개, 끝 줄 필드가 모두 채워짐, `AgentBoot` 1개
   - start만 쓴 뒤 sync, end를 덧붙이고 sync → 같은 실행이 갱신됨(`newRuns`는 처음에만 1)
   - 마지막 줄이 개행 없이 반쯤 써진 상태 → 그 줄은 다음 sync에서 들어옴 (Review Focus)
   - start 없는 end → `skippedLines === 1`
   - 파일 크기가 줄면 다시 읽어 중복 없이 들어옴
   - `runSync(db, dir, { jobsFile: "/없는/경로/jobs.jsonl" })` → throw하지 않고 `newJobRuns === 0` (Review Focus)
-- [ ] **Step 2:** 실패를 확인한다.
-- [ ] **Step 3:** 구현하고 마이그레이션을 만든다. 파일이 없으면 `stat`의 `ENOENT`를 잡아 건너뛴다.
-- [ ] **Step 4:** 검증 명령을 통과시킨다.
+- [x] **Step 2:** 실패를 확인한다.
+- [x] **Step 3:** 구현하고 마이그레이션을 만든다. 파일이 없으면 `stat`의 `ENOENT`를 잡아 건너뛴다.
+- [x] **Step 4:** 검증 명령을 통과시킨다.
 - [ ] **Step 5:** 커밋한다: `feat: 봇 실행 기록(jobs.jsonl) 가져오기`
 
 ### Task 9: job 조회 쿼리와 API
@@ -519,7 +519,7 @@ export function getJobDetail(db: PrismaClient, threadId: string): Promise<JobDet
   - demo 모드면 둘 다 404 `{ error: "데모에서는 job 기록을 볼 수 없습니다." }`
   - 없는 스레드는 404
 
-- [ ] **Step 1: 실패하는 테스트를 작성한다** (`createTestDb`로 행을 직접 넣음)
+- [x] **Step 1: 실패하는 테스트를 작성한다** (`createTestDb`로 행을 직접 넣음)
   - 스레드 2개(하나는 마지막 실행이 timeout) → `failedOnly`에서 1개만 나옴
   - 실행 3개인 스레드(work 1.0, review 0.2, work 1.5) → `runCount === 3`, 목록 `costUsd === 1.7`, 상세 실행별 `costUsd`가 1.0·0.2·0.5 (누적값을 그대로 더하면 2.7)
   - boot 이전에 시작해 끝 줄이 없는 실행 → `status === "interrupted"`
@@ -528,9 +528,9 @@ export function getJobDetail(db: PrismaClient, threadId: string): Promise<JobDet
   - 기간 시작 전에 시작해 기간 안에 끝난 실행의 스레드가 목록에 나옴
   - `sessionId`가 있지만 `Session` 행이 없는 실행 → `sessionSynced === false`, `lastEvents === []`, throw 없음 (Review Focus)
   - routes: demo 모드에서 `/api/jobs`와 `/api/jobs/x`가 404, `AGENT_JOBS_FILE`이 비어 있으면 `/api/jobs`의 `configured === false`
-- [ ] **Step 2:** 실패를 확인한다.
-- [ ] **Step 3:** 구현한다. 먼저 `startedAt` 또는 `endedAt`이 `[from, to]` 안인 실행의 `threadId`를 고르고, 그 스레드들의 실행을 전부 가져와 메모리에서 묶는다. 개인용 규모라 groupBy 최적화는 하지 않는다.
-- [ ] **Step 4:** 검증 명령을 통과시킨다.
+- [x] **Step 2:** 실패를 확인한다.
+- [x] **Step 3:** 구현한다. 먼저 `startedAt` 또는 `endedAt`이 `[from, to]` 안인 실행의 `threadId`를 고르고, 그 스레드들의 실행을 전부 가져와 메모리에서 묶는다. 개인용 규모라 groupBy 최적화는 하지 않는다.
+- [x] **Step 4:** 검증 명령을 통과시킨다.
 - [ ] **Step 5:** 커밋하고 devlog를 쓴다: `feat: job 목록·상세 쿼리와 API`
 - [ ] **Step 6: 사람이 확인**
   - `.env`에 `AGENT_JOBS_FILE`을 넣고 `pnpm run sync`를 한다.

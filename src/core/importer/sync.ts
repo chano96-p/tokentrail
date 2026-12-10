@@ -1,6 +1,8 @@
 import type { PrismaClient } from "@prisma/client";
+import { stat } from "node:fs/promises";
 import { importFile } from "./importFile";
-import { scanLogFiles } from "./scan";
+import { importJobsFile } from "./importJobs";
+import { type ScannedFile, scanLogFiles } from "./scan";
 
 export type SyncSummary = {
   filesScanned: number;
@@ -8,11 +10,27 @@ export type SyncSummary = {
   newApiCalls: number;
   newEvents: number;
   skippedLines: number;
+  newJobRuns: number;
 };
 
 // sync 스크립트와 API가 같은 기본값을 쓰도록 한 곳에 둔다.
 export function getClaudeDir(): string {
   return process.env.CLAUDE_DIR || "~/.claude";
+}
+
+export function getAgentJobsFile(): string | undefined {
+  return process.env.AGENT_JOBS_FILE || undefined;
+}
+
+// 봇이 한 번도 돌지 않았으면 파일이 아직 없다. 그때는 실행 0개로 본다.
+async function statJobsFile(filePath: string): Promise<ScannedFile | null> {
+  try {
+    const { size, mtimeMs } = await stat(filePath);
+    return { path: filePath, size, mtimeMs };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
 }
 
 export type SyncOptions = {
@@ -30,7 +48,7 @@ export async function runSync(
   const files = await scanLogFiles(claudeDir);
 
   if (opts.full) {
-    // ApiCall·TimelineEvent는 ImportedFile·Session 삭제에 cascade로 함께 지워진다.
+    // ApiCall·TimelineEvent·JobRun·AgentBoot는 ImportedFile·Session 삭제에 cascade로 함께 지워진다.
     await db.$transaction([
       db.importedFile.deleteMany(),
       db.session.deleteMany(),
@@ -44,6 +62,7 @@ export async function runSync(
     newApiCalls: 0,
     newEvents: 0,
     skippedLines: 0,
+    newJobRuns: 0,
   };
 
   for (const file of files) {
@@ -53,6 +72,13 @@ export async function runSync(
     }
     summary.newApiCalls += result.newApiCalls;
     summary.newEvents += result.newEvents;
+    summary.skippedLines += result.skippedLines;
+  }
+
+  const jobsFile = opts.jobsFile ? await statJobsFile(opts.jobsFile) : null;
+  if (jobsFile) {
+    const result = await importJobsFile(db, jobsFile);
+    summary.newJobRuns = result.newRuns;
     summary.skippedLines += result.skippedLines;
   }
 

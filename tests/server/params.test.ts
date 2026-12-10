@@ -1,4 +1,8 @@
-import { parseOverviewParams, parseSessionListParams } from "@/server/params";
+import {
+  parseJobListParams,
+  parseOverviewParams,
+  parseSessionListParams,
+} from "@/server/params";
 import { expect, test } from "vitest";
 
 test("range=7d는 오늘 포함 7일", () => {
@@ -50,4 +54,19 @@ test("from/to가 형식이 틀리거나 없는 날짜면 기본 range(7일)로",
     expect(p.from.toISOString()).toBe("2026-10-05T15:00:00.000Z");
     expect(p.to.toISOString()).toBe("2026-10-12T03:00:00.000Z");
   }
+});
+
+test("parseJobListParams는 failed=1일 때만 failedOnly", () => {
+  const now = new Date("2026-10-12T03:00:00Z");
+  const failed = parseJobListParams(
+    new URLSearchParams("range=7d&failed=1"),
+    now,
+    "Asia/Seoul",
+  );
+  expect(failed.failedOnly).toBe(true);
+  expect(failed.from.toISOString()).toBe("2026-10-05T15:00:00.000Z");
+  expect(
+    parseJobListParams(new URLSearchParams("failed=yes"), now, "Asia/Seoul")
+      .failedOnly,
+  ).toBe(false);
 });
