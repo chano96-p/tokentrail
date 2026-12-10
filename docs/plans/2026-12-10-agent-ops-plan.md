@@ -329,13 +329,13 @@ export function shouldReplaceTitle(current: TitleSource | null, incoming: TitleS
 - Modify: `prisma/schema.prisma` (`Session.entrypoint String?`) + 마이그레이션 `add_entrypoint`
 - Test: `tests/core/parser.test.ts`, `tests/core/normalize.test.ts`, `tests/core/importer.test.ts`
 
-- [ ] **Step 1: 실패하는 테스트를 작성한다.**
+- [x] **Step 1: 실패하는 테스트를 작성한다.**
   - `parseLine`: `entrypoint: "sdk-ts"` 줄 → `context.entrypoint === "sdk-ts"`. 필드가 없으면 `null`.
   - `parseLine`: `isApiErrorMessage: true`인 assistant 줄 → 그 줄의 모든 이벤트가 `isError === true`
   - `runSync` 후 `Session.entrypoint === "sdk-ts"`
-- [ ] **Step 2:** 실패를 확인한다.
-- [ ] **Step 3:** 구현하고 마이그레이션을 만든다.
-- [ ] **Step 4:** 검증 명령을 통과시킨다. Task 3 스냅샷은 Session 컬럼을 골라 쓰므로 **수정 없이** 통과해야 한다.
+- [x] **Step 2:** 실패를 확인한다.
+- [x] **Step 3:** 구현하고 마이그레이션을 만든다.
+- [x] **Step 4:** 검증 명령을 통과시킨다. Task 3 스냅샷은 Session 컬럼을 골라 쓰므로 **수정 없이** 통과해야 한다.
 - [ ] **Step 5:** 커밋한다: `feat: 세션 entrypoint와 API 오류 이벤트 저장`
 
 ### Task 6: `sync --full`
@@ -351,13 +351,13 @@ export function shouldReplaceTitle(current: TitleSource | null, incoming: TitleS
   - `jobsFile`은 Task 8에서 쓴다. 이 Task에서는 타입만 둔다.
   - `full`이면 한 트랜잭션에서 `ImportedFile`(cascade로 ApiCall·TimelineEvent)·`Session`·`Project`를 지운 뒤 평소처럼 읽는다.
 
-- [ ] **Step 1: 실패하는 테스트를 작성한다.**
+- [x] **Step 1: 실패하는 테스트를 작성한다.**
   - parser가 무시하던 필드가 들어 있는 줄을 import한다.
   - 이어 읽기로는 이미 저장된 행이 바뀌지 않는다.
   - `full: true`로 다시 돌리면 세션 수·API 호출 수가 첫 import와 같고 새 필드가 채워진다(Task 5의 `entrypoint`로 확인).
-- [ ] **Step 2:** 실패를 확인한다.
-- [ ] **Step 3:** 구현한다. API `/api/sync`는 바꾸지 않는다(화면 Sync는 이어 읽기만).
-- [ ] **Step 4:** 검증 명령을 통과시킨다.
+- [x] **Step 2:** 실패를 확인한다.
+- [x] **Step 3:** 구현한다. API `/api/sync`는 바꾸지 않는다(화면 Sync는 이어 읽기만).
+- [x] **Step 4:** 검증 명령을 통과시킨다.
 - [ ] **Step 5:** 커밋하고 devlog를 쓴다: `feat: sync --full로 전체 다시 읽기`
 - [ ] **Step 6: 사람이 확인**
   - 실제 DB에 `pnpm run sync -- --full`을 한다.

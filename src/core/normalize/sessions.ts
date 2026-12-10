@@ -10,6 +10,7 @@ export type SessionDraft = {
   context: LineContext | null;
   gitBranch: string | null;
   cliVersion: string | null;
+  entrypoint: string | null;
   startedAt: Date | null;
   endedAt: Date | null;
   title: string | null;
@@ -23,6 +24,7 @@ function emptyDraft(): SessionDraft {
     context: null,
     gitBranch: null,
     cliVersion: null,
+    entrypoint: null,
     startedAt: null,
     endedAt: null,
     title: null,
@@ -67,6 +69,7 @@ export function normalizeSessionLines(lines: string[]): {
       draft.context ??= context;
       draft.gitBranch ??= context.gitBranch;
       draft.cliVersion ??= context.cliVersion;
+      draft.entrypoint ??= context.entrypoint;
       if (!draft.startedAt || context.timestamp < draft.startedAt) {
         draft.startedAt = context.timestamp;
       }

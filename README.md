@@ -106,7 +106,10 @@ pnpm test        # vitest
 pnpm typecheck
 pnpm lint
 pnpm format:check
+pnpm run sync -- --full  # 가져온 데이터를 비우고 로그를 처음부터 다시 읽기(parser가 새 필드를 읽게 됐을 때)
 ```
+
+`--full`은 파일마다 따로 저장하므로 중간에 실패하면 일부 세션만 남습니다. `--full` 없이 `pnpm run sync`를 다시 실행하면 아직 못 읽은 파일부터 채워집니다(`--full`을 다시 실행하면 처음부터 다시 읽습니다).
 
 설계서는 [`docs/specs`](docs/specs/2026-10-12-session-dashboard-design.md), 구현 계획은 [`docs/plans`](docs/plans/2026-10-12-session-dashboard-plan.md)에 있습니다.
 

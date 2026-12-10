@@ -195,3 +195,59 @@ test("세션이 생기기 전에 들어온 제목도 나중에 반영된다", as
     (await db.session.findUniqueOrThrow({ where: { id: "s1" } })).title,
   ).toBe("먼저 온 제목");
 });
+
+test("세션 entrypoint를 저장한다", async () => {
+  await writeLog("p/s1.jsonl", [{ ...userText("a"), entrypoint: "sdk-ts" }]);
+  await runSync(db, dir);
+  expect(
+    (await db.session.findUniqueOrThrow({ where: { id: "s1" } })).entrypoint,
+  ).toBe("sdk-ts");
+});
+
+test("full이면 이미 읽은 줄을 처음부터 다시 읽어 새 필드를 채운다", async () => {
+  await writeLog("p/s1.jsonl", [
+    { ...userText("a"), entrypoint: "sdk-ts" },
+    assistantLine({ id: "m1" }),
+  ]);
+  await runSync(db, dir);
+  const before = {
+    sessions: await db.session.count(),
+    apiCalls: await db.apiCall.count(),
+  };
+  // entrypoint를 읽기 전에 import한 DB를 흉내 낸다.
+  await db.session.update({ where: { id: "s1" }, data: { entrypoint: null } });
+
+  await runSync(db, dir);
+  expect(
+    (await db.session.findUniqueOrThrow({ where: { id: "s1" } })).entrypoint,
+  ).toBeNull();
+
+  const summary = await runSync(db, dir, { full: true });
+  expect(summary.filesImported).toBe(1);
+  expect({
+    sessions: await db.session.count(),
+    apiCalls: await db.apiCall.count(),
+  }).toEqual(before);
+  expect(
+    (await db.session.findUniqueOrThrow({ where: { id: "s1" } })).entrypoint,
+  ).toBe("sdk-ts");
+});
+
+test("full이면 로그에서 사라진 세션과 프로젝트도 지운다", async () => {
+  await writeLog("p/s1.jsonl", [userText("a")]);
+  await runSync(db, dir);
+  await rm(logPath("p/s1.jsonl"));
+  await runSync(db, dir, { full: true });
+  expect(await db.session.count()).toBe(0);
+  expect(await db.project.count()).toBe(0);
+  expect(await db.importedFile.count()).toBe(0);
+});
+
+test("full이어도 로그 폴더를 읽지 못하면 DB를 비우지 않는다", async () => {
+  await writeLog("p/s1.jsonl", [userText("a")]);
+  await runSync(db, dir);
+  await rm(path.join(dir, "projects"), { recursive: true });
+  await expect(runSync(db, dir, { full: true })).rejects.toThrow();
+  expect(await db.session.count()).toBe(1);
+  expect(await db.importedFile.count()).toBe(1);
+});

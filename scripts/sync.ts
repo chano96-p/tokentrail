@@ -14,7 +14,9 @@ async function main() {
 
   try {
     const startedAt = Date.now();
-    const summary = await runSync(db, getClaudeDir());
+    const summary = await runSync(db, getClaudeDir(), {
+      full: process.argv.includes("--full"),
+    });
     const elapsedSeconds = ((Date.now() - startedAt) / 1000).toFixed(1);
 
     console.log(
