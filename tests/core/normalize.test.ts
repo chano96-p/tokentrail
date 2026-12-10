@@ -12,24 +12,36 @@ const toLines = (lines: unknown[]) =>
 test("블록마다 나뉜 같은 message.id는 API 호출 하나로 모인다", () => {
   const { sessions } = normalizeSessionLines(
     toLines([
-      assistantLine({
-        id: "m1",
-        uuid: "a1",
-        blocks: [{ type: "thinking", thinking: "x" }],
-      }),
-      assistantLine({
-        id: "m1",
-        uuid: "a2",
-        blocks: [{ type: "text", text: "y" }],
-      }),
-      assistantLine({
-        id: "m1",
-        uuid: "a3",
-        blocks: [{ type: "tool_use", id: "t1", name: "Bash", input: {} }],
-      }),
+      at(
+        assistantLine({
+          id: "m1",
+          uuid: "a1",
+          blocks: [{ type: "thinking", thinking: "x" }],
+        }),
+        "01:00",
+      ),
+      at(
+        assistantLine({
+          id: "m1",
+          uuid: "a2",
+          blocks: [{ type: "text", text: "y" }],
+        }),
+        "01:01",
+      ),
+      at(
+        assistantLine({
+          id: "m1",
+          uuid: "a3",
+          blocks: [{ type: "tool_use", id: "t1", name: "Bash", input: {} }],
+        }),
+        "01:02",
+      ),
     ]),
   );
   expect(sessions.get("s1")?.apiCalls.size).toBe(1);
+  expect(sessions.get("s1")?.apiCalls.get("m1")?.timestamp).toEqual(
+    new Date("2026-10-12T01:00:00Z"),
+  );
 });
 
 test("custom-title 뒤에 온 ai-title은 제목을 바꾸지 않는다", () => {

@@ -267,7 +267,7 @@ export function outcomeFromResult(m: SDKResultMessage): { outcome: Outcome; sdkS
     - `TimelineEvent`(sessionId·uuid 정렬 목록): sessionId·uuid·kind·isError·toolName·agentId·parentUuid·apiCallId·sourceFile
   - 같은 파일에 줄을 덧붙이고 다시 `runSync`한 뒤의 결과도 하나 고정한다.
 - [x] **Step 2:** `pnpm test tests/core/importSnapshot.test.ts`를 실행해 스냅샷이 기록되고 통과하는지 확인한다. 현재 코드가 기준이다.
-- [ ] **Step 3:** 커밋한다: `test: import 결과 스냅샷으로 정규화 분리 안전망`
+- [x] **Step 3:** 커밋한다: `test: import 결과 스냅샷으로 정규화 분리 안전망` (봇은 !pr에서 커밋하므로 Task 3·4를 커밋 하나로 합침)
 
 ### Task 4: `collectDrafts`를 `core/normalize`로 옮기기 (동작 변경 없음)
 
@@ -309,8 +309,8 @@ export function shouldReplaceTitle(current: TitleSource | null, incoming: TitleS
   - `importFile`은 `normalizeSessionLines`와 `shouldReplaceTitle`을 import한다.
   - 기존 주석("세션 도중 cwd가 바뀌어도…" 등)은 옮긴 코드와 함께 둔다.
 - [x] **Step 4:** tokentrail 검증 명령 전체를 통과시킨다. Task 3 스냅샷이 **수정 없이** 통과해야 한다.
-- [ ] **Step 5:** 커밋하고 devlog를 쓴다: `refactor: 세션 정규화를 core/normalize로 분리`
-- [ ] **Step 6: 사람이 확인**
+- [x] **Step 5:** 커밋하고 devlog를 쓴다: `refactor: 세션 정규화를 core/normalize로 분리` (봇은 !pr에서 커밋하므로 Task 3·4를 커밋 하나로 합침)
+- [x] **Step 6: 사람이 확인 (Claude Code 세션)**
   - main과 이 브랜치에서 각각 빈 DB에 `pnpm run sync`를 한다.
   - 두 DB의 `Session`·`ApiCall`·`TimelineEvent` 수와 `Session.totalTokens` 합이 같은지 비교한다.
   - 비교 스크립트는 scratchpad에 두고 커밋하지 않는다.
