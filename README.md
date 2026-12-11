@@ -53,13 +53,14 @@ pnpm dev                     # http://localhost:3000
 
 ### 환경 변수 (`.env`)
 
-| 변수                                     | 용도                                      |
-| ---------------------------------------- | ----------------------------------------- |
-| `DATABASE_URL`                           | 로컬 SQLite 경로 (절대 경로)              |
-| `APP_MODE`                               | `local` 또는 `demo`                       |
-| `CLAUDE_DIR`                             | 세션 로그 폴더. 비우면 `~/.claude`        |
-| `SUBSCRIPTION_MONTHLY_USD`               | 월 구독료 (선택)                          |
-| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | 데모 DB (`demo` 모드와 `demo:push`에서만) |
+| 변수                                     | 용도                                                                 |
+| ---------------------------------------- | -------------------------------------------------------------------- |
+| `DATABASE_URL`                           | 로컬 SQLite 경로 (절대 경로)                                         |
+| `APP_MODE`                               | `local` 또는 `demo`                                                  |
+| `CLAUDE_DIR`                             | 세션 로그 폴더. 비우면 `~/.claude`                                   |
+| `AGENT_JOBS_FILE`                        | agent-bot 실행 기록 `~/.agent/jobs.jsonl`의 절대 경로. 비우면 건너뜀 |
+| `SUBSCRIPTION_MONTHLY_USD`               | 월 구독료 (선택)                                                     |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | 데모 DB (`demo` 모드와 `demo:push`에서만)                            |
 
 ## 데모 갱신
 

@@ -1,4 +1,4 @@
-import { getClaudeDir, runSync } from "@/core/importer/sync";
+import { getAgentJobsFile, getClaudeDir, runSync } from "@/core/importer/sync";
 import { getDb } from "@/server/db";
 import { getAppMode } from "@/server/mode";
 
@@ -16,12 +16,13 @@ async function main() {
     const startedAt = Date.now();
     const summary = await runSync(db, getClaudeDir(), {
       full: process.argv.includes("--full"),
+      jobsFile: getAgentJobsFile(),
     });
     const elapsedSeconds = ((Date.now() - startedAt) / 1000).toFixed(1);
 
     console.log(
       `sync 완료: 파일 ${summary.filesImported}/${summary.filesScanned}개 반영 · ` +
-        `API 호출 ${summary.newApiCalls}개 · 이벤트 ${summary.newEvents}개 · 건너뛴 줄 ${summary.skippedLines}개 (${elapsedSeconds}초)`,
+        `API 호출 ${summary.newApiCalls}개 · 이벤트 ${summary.newEvents}개 · 봇 실행 ${summary.newJobRuns}개 · 건너뛴 줄 ${summary.skippedLines}개 (${elapsedSeconds}초)`,
     );
   } finally {
     await db.$disconnect();

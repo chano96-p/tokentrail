@@ -1,4 +1,4 @@
-import { getClaudeDir, runSync } from "@/core/importer/sync";
+import { getAgentJobsFile, getClaudeDir, runSync } from "@/core/importer/sync";
 import { getDb } from "@/server/db";
 import { getAppMode } from "@/server/mode";
 
@@ -9,5 +9,7 @@ export async function POST() {
       { status: 403 },
     );
   }
-  return Response.json(await runSync(getDb(), getClaudeDir()));
+  return Response.json(
+    await runSync(getDb(), getClaudeDir(), { jobsFile: getAgentJobsFile() }),
+  );
 }

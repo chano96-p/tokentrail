@@ -4,6 +4,7 @@ import {
   startOfDayInZone,
   toDateKey,
 } from "@/core/time";
+import type { JobListParams } from "./queries/jobs";
 import type { OverviewParams } from "./queries/overview";
 import type { SessionListParams } from "./queries/sessions";
 
@@ -70,5 +71,16 @@ export function parseSessionListParams(
     sort: sp.get("sort") === "tokens" ? "tokens" : "recent",
     cursor: sp.get("cursor") ?? undefined,
     limit: Number.isInteger(limit) && limit > 0 ? limit : undefined,
+  };
+}
+
+export function parseJobListParams(
+  sp: URLSearchParams,
+  now: Date,
+  timeZone: string,
+): JobListParams {
+  return {
+    ...parseDateRange(sp, now, timeZone),
+    failedOnly: sp.get("failed") === "1",
   };
 }

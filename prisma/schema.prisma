@@ -91,4 +91,37 @@ model ImportedFile {
   importedAt DateTime        @updatedAt
   apiCalls   ApiCall[]
   events     TimelineEvent[]
+  jobRuns    JobRun[]
+  agentBoots AgentBoot[]
+}
+
+model JobRun {
+  runId        String       @id
+  threadId     String
+  threadName   String?
+  kind         String
+  queuedAt     DateTime?
+  startedAt    DateTime
+  endedAt      DateTime?
+  // null이면 아직 끝 줄이 없다. 상태는 조회 시점에 AgentBoot와 비교해 정한다.
+  outcome      String?
+  jobId        String?
+  workspace    String?
+  tag          String?
+  cwd          String?
+  // Session과 FK를 걸지 않는다: 세션 JSONL이 아직 sync되지 않았을 수 있다.
+  sessionId    String?
+  sdkSubtype   String?
+  costUsd      Float?
+  sourceFileId String
+  sourceFile   ImportedFile @relation(fields: [sourceFileId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, startedAt])
+  @@index([startedAt])
+}
+
+model AgentBoot {
+  at           DateTime     @id
+  sourceFileId String
+  sourceFile   ImportedFile @relation(fields: [sourceFileId], references: [id], onDelete: Cascade)
 }

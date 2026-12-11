@@ -24,7 +24,7 @@ export type FileImportResult = {
 type Tx = Prisma.TransactionClient;
 
 // 수십 MB짜리 세션 파일은 한 트랜잭션에서 수만 행을 넣는다. Prisma 기본값(5초)으로는 부족하다.
-const TRANSACTION_TIMEOUT_MS = 120_000;
+export const TRANSACTION_TIMEOUT_MS = 120_000;
 // SQLite가 한 쿼리에 받는 바인딩 변수 수에 한도가 있어 IN 조건을 나눠 보낸다.
 const IN_CHUNK_SIZE = 500;
 

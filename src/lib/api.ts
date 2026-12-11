@@ -1,5 +1,6 @@
 import type { SyncSummary } from "@/core/importer/sync";
 import type { FilterOptions } from "@/server/queries/filters";
+import type { JobDetail, JobListItem } from "@/server/queries/jobs";
 import type { Overview } from "@/server/queries/overview";
 import type { SessionDetail } from "@/server/queries/sessionDetail";
 import type { SessionListItem } from "@/server/queries/sessions";
@@ -9,12 +10,16 @@ export type SessionListPage = {
   nextCursor: string | null;
 };
 
+export type JobListPage = { items: JobListItem[]; configured: boolean };
+
 export const queryKeys = {
   overview: (p: Record<string, string>) => ["overview", p],
   filters: ["filters"],
   sessions: (p: Record<string, string>) => ["sessions", p],
   session: (id: string) => ["session", id],
   rawLine: (id: string, uuid: string) => ["rawLine", id, uuid],
+  jobs: (p: Record<string, string>) => ["jobs", p],
+  job: (threadId: string) => ["job", threadId],
 } as const;
 
 // 상태 코드를 남겨 화면이 404(없는 세션)와 서버 오류를 구분할 수 있게 한다.
@@ -83,5 +88,9 @@ export const api = {
     fetchJson<{ line: unknown }>(
       `/api/sessions/${encodeURIComponent(id)}/events/${encodeURIComponent(uuid)}/raw`,
     ),
+  jobs: (params: Record<string, string>) =>
+    fetchJson<JobListPage>(withParams("/api/jobs", params)),
+  job: (threadId: string) =>
+    fetchJson<JobDetail>(`/api/jobs/${encodeURIComponent(threadId)}`),
   sync: () => fetchJson<SyncSummary>("/api/sync", { method: "POST" }),
 };
