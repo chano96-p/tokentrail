@@ -78,6 +78,7 @@
 ```jsonc
 {"v":1,"event":"boot","at":"2026-12-09T09:00:00.000Z"}
 {"v":1,"event":"start","runId":"<uuid>","threadId":"…","threadName":"…","kind":"work","queuedAt":"2026-12-09T14:01:50.000Z","at":"2026-12-09T14:02:11.000Z"}
+{"v":1,"event":"session","runId":"<uuid>","sessionId":"…","at":"2026-12-09T14:02:12.000Z"}
 // 시작 시점에 몰랐던 값을 끝 줄에 담는다
 {"v":1,"event":"end","runId":"<uuid>","at":"…","outcome":"timeout","jobId":"job-20261209-ab12","workspace":"worktree","tag":"tokentrail","cwd":"/Users/…/.agent/worktrees/tokentrail/job-…","sessionId":"…","sdkSubtype":null,"costUsd":0.42}
 ```
@@ -92,7 +93,7 @@
 
 | 필드 | 설명 |
 |---|---|
-| `v` | 형식 버전. 지금은 1. tokentrail은 모르는 버전 줄을 건너뛴 줄로 센다 |
+| `v` | 형식 버전. 지금은 1. tokentrail은 모르는 버전·모르는 event 줄을 건너뛴 줄로 센다. 새 event 추가는 버전을 올리지 않는다 |
 | `runId` | 실행마다 새 UUID. 시작 줄과 끝 줄을 잇는다 |
 | `threadId`, `threadName` | Discord 스레드. 화면의 job 단위 |
 | `kind` | `work` · `review`(`!review`, 자동 리뷰 루프 단계) · `e2e` · `pr`(커밋 메시지 작성) |

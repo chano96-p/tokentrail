@@ -129,6 +129,28 @@ test("끝 줄 없이 죽은 실행도 session 줄로 세션 id가 남는다 (끝
   ).toMatchObject({ sessionId: "s1", outcome: "timeout" });
 });
 
+test("session 줄이 start와 다른 sync에 와도 반영되고, 끝 줄의 세션 id가 있으면 그 값이 이긴다", async () => {
+  const file = await tmpFile(toJsonl([START]));
+  await importJobs(file);
+
+  await appendFile(
+    file,
+    toJsonl([
+      { v: 1, event: "session", runId: "r1", sessionId: "s0", at: START.at },
+    ]),
+  );
+  expect(await importJobs(file)).toEqual({ newRuns: 0, skippedLines: 0 });
+  expect(
+    (await db.jobRun.findUniqueOrThrow({ where: { runId: "r1" } })).sessionId,
+  ).toBe("s0");
+
+  await appendFile(file, toJsonl([END]));
+  await importJobs(file);
+  expect(
+    (await db.jobRun.findUniqueOrThrow({ where: { runId: "r1" } })).sessionId,
+  ).toBe("s1");
+});
+
 test("시작 줄이 없는 실행의 session 줄은 건너뛴 줄로 센다", async () => {
   const file = await tmpFile(
     toJsonl([
