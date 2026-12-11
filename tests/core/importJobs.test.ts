@@ -107,6 +107,37 @@ test("start만 있을 때 sync하고 end를 덧붙여 sync하면 같은 실행�
   ).toMatchObject({ outcome: "timeout", endedAt: new Date(END.at) });
 });
 
+test("끝 줄 없이 죽은 실행도 session 줄로 세션 id가 남는다 (끝 줄이 세션 id 없이 와도 지우지 않음)", async () => {
+  const session = (sessionId: string) => ({
+    v: 1,
+    event: "session",
+    runId: "r1",
+    sessionId,
+    at: "2026-12-09T14:02:12.000Z",
+  });
+  const file = await tmpFile(toJsonl([START, session("s0"), session("s1")]));
+
+  expect(await importJobs(file)).toEqual({ newRuns: 1, skippedLines: 0 });
+  expect(
+    await db.jobRun.findUniqueOrThrow({ where: { runId: "r1" } }),
+  ).toMatchObject({ sessionId: "s1", outcome: null });
+
+  await appendFile(file, toJsonl([{ ...END, sessionId: undefined }]));
+  await importJobs(file);
+  expect(
+    await db.jobRun.findUniqueOrThrow({ where: { runId: "r1" } }),
+  ).toMatchObject({ sessionId: "s1", outcome: "timeout" });
+});
+
+test("시작 줄이 없는 실행의 session 줄은 건너뛴 줄로 센다", async () => {
+  const file = await tmpFile(
+    toJsonl([
+      { v: 1, event: "session", runId: "nope", sessionId: "s1", at: START.at },
+    ]),
+  );
+  expect(await importJobs(file)).toEqual({ newRuns: 0, skippedLines: 1 });
+});
+
 test("개행 없이 반쯤 써진 마지막 줄은 다음 sync에서 들어온다", async () => {
   const endLine = JSON.stringify(END);
   const half = endLine.slice(0, 40);

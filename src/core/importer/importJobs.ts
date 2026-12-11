@@ -88,6 +88,12 @@ export async function importJobsFile(
             },
           });
           newRuns += 1;
+        } else if (line.event === "session") {
+          const { count } = await tx.jobRun.updateMany({
+            where: { runId: line.runId },
+            data: { sessionId: line.sessionId },
+          });
+          if (count === 0) skippedLines += 1;
         } else {
           const { count } = await tx.jobRun.updateMany({
             where: { runId: line.runId },
@@ -98,7 +104,8 @@ export async function importJobsFile(
               workspace: line.workspace,
               tag: line.tag,
               cwd: line.cwd,
-              sessionId: line.sessionId,
+              // session 줄로 이미 받은 값을 세션 id 없는 끝 줄이 지우지 않게 한다
+              sessionId: line.sessionId ?? undefined,
               sdkSubtype: line.sdkSubtype,
               costUsd: line.costUsd,
             },
