@@ -68,15 +68,17 @@
 
 **위치:** `config.root`(기본 `~/.agent`) 아래 `jobs.jsonl`, `sessions.json` 옆. *(Claude 판단)*
 
-**쓰는 방식:** 줄은 세 종류다. *(Claude 판단)*
+**쓰는 방식:** 줄은 네 종류다. *(Claude 판단, `session`은 2026-12-11 추가)*
 
 - **`boot`:** 봇 프로세스가 뜰 때 한 줄을 쓴다. 마지막 boot보다 먼저 시작했는데 끝 줄이 없는 실행은 봇이 죽은 것이다(`interrupted`). 마지막 boot 이후 시작해서 끝 줄이 없는 실행은 아직 실행 중이다(`running`). 시간 기준으로 추측하지 않아도 된다.
 - **`start`:** 실행이 대기열에서 나와 실제로 시작될 때 쓴다(`enqueue`에 넘긴 작업이 시작되는 시점). 대기열에 들어간 시각은 `queuedAt`에 담는다. 자동 리뷰 루프는 단계(work·review)마다 따로 실행으로 친다.
+- **`session`:** 실행 중 세션 id를 처음 알게 되거나 바뀔 때 바로 쓴다(`runId`, `sessionId`). 끝 줄 없이 죽은 실행(`kill -9`)도 멈추기 전 마지막 동작을 찾을 수 있게 하려는 줄이다. PR 4 실제 기록 확인에서, 세션 id가 끝 줄에만 있으면 `interrupted` 실행의 마지막 동작이 비는 것을 보고 추가했다.
 - **`end`:** 결과가 정해질 때 쓴다. 대기 중 취소처럼 시작하지 못하고 끝난 실행은 start와 end를 함께 쓴다.
 
 ```jsonc
 {"v":1,"event":"boot","at":"2026-12-09T09:00:00.000Z"}
 {"v":1,"event":"start","runId":"<uuid>","threadId":"…","threadName":"…","kind":"work","queuedAt":"2026-12-09T14:01:50.000Z","at":"2026-12-09T14:02:11.000Z"}
+{"v":1,"event":"session","runId":"<uuid>","sessionId":"…","at":"2026-12-09T14:02:12.000Z"}
 // 시작 시점에 몰랐던 값을 끝 줄에 담는다
 {"v":1,"event":"end","runId":"<uuid>","at":"…","outcome":"timeout","jobId":"job-20261209-ab12","workspace":"worktree","tag":"tokentrail","cwd":"/Users/…/.agent/worktrees/tokentrail/job-…","sessionId":"…","sdkSubtype":null,"costUsd":0.42}
 ```
@@ -91,7 +93,7 @@
 
 | 필드 | 설명 |
 |---|---|
-| `v` | 형식 버전. 지금은 1. tokentrail은 모르는 버전 줄을 건너뛴 줄로 센다 |
+| `v` | 형식 버전. 지금은 1. tokentrail은 모르는 버전·모르는 event 줄을 건너뛴 줄로 센다. 새 event 추가는 버전을 올리지 않는다 |
 | `runId` | 실행마다 새 UUID. 시작 줄과 끝 줄을 잇는다 |
 | `threadId`, `threadName` | Discord 스레드. 화면의 job 단위 |
 | `kind` | `work` · `review`(`!review`, 자동 리뷰 루프 단계) · `e2e` · `pr`(커밋 메시지 작성) |

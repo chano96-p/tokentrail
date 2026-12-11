@@ -125,6 +125,28 @@ describe("parseJobLine", () => {
     });
   });
 
+  test("session 줄", () => {
+    expect(
+      parseJobLine(
+        line({
+          v: 1,
+          event: "session",
+          runId: "r1",
+          sessionId: "s1",
+          at: "2026-12-09T14:02:12Z",
+        }),
+      ),
+    ).toEqual({
+      status: "ok",
+      line: {
+        event: "session",
+        runId: "r1",
+        sessionId: "s1",
+        at: new Date("2026-12-09T14:02:12Z"),
+      },
+    });
+  });
+
   test("모르는 event는 malformed", () => {
     expect(parseJobLine(line({ ...START, event: "pause" }))).toEqual({
       status: "malformed",
@@ -138,6 +160,14 @@ describe("parseJobLine", () => {
     ["start runId", { ...START, runId: undefined }],
     ["start threadId", { ...START, threadId: undefined }],
     ["start kind", { ...START, kind: undefined }],
+    [
+      "session runId",
+      { v: 1, event: "session", sessionId: "s1", at: "2026-12-09T14:02:12Z" },
+    ],
+    [
+      "session sessionId",
+      { v: 1, event: "session", runId: "r1", at: "2026-12-09T14:02:12Z" },
+    ],
     ["end runId", { ...END, runId: undefined }],
     ["end outcome", { ...END, outcome: undefined }],
     ["end at", { ...END, at: undefined }],

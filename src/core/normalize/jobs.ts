@@ -26,6 +26,8 @@ export type JobLine =
       queuedAt: Date | null;
       at: Date;
     }
+  // 봇이 세션 id를 알게 된 즉시 쓰는 줄. 끝 줄 없이 죽은 실행도 세션을 찾을 수 있다
+  | { event: "session"; runId: string; sessionId: string; at: Date }
   | {
       event: "end";
       runId: string;
@@ -106,6 +108,12 @@ export function parseJobLine(
         at,
       },
     };
+  }
+
+  if (entry.event === "session") {
+    const sessionId = asString(entry.sessionId);
+    if (!sessionId) return { status: "malformed" };
+    return { status: "ok", line: { event: "session", runId, sessionId, at } };
   }
 
   if (entry.event === "end") {

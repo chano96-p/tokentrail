@@ -67,7 +67,7 @@
 - 기존 대시보드·세션 목록·세션 상세의 숫자를 바꾸지 않는다. 예외는 PR 2에서 API 오류 이벤트 수가 느는 것뿐이다.
 
 **`jobs.jsonl` 형식 v1 (설계서 5.1 그대로)**
-- 줄의 `event`: `boot` | `start` | `end`
+- 줄의 `event`: `boot` | `start` | `session` | `end` (`session`은 2026-12-11 추가, 설계서 5.1)
 - `kind`: `work` | `review` | `e2e` | `pr`
 - `outcome`: `ok` | `api_error` | `sdk_error` | `timeout` | `stopped` | `thread_deleted` | `cancelled` | `prep_failed` | `exception` | `shutdown`
 - 조회 시점에 덧붙는 상태: `running` | `interrupted`
@@ -455,7 +455,9 @@ export function runCosts(threadRuns: CostInput[]): Map<string, number | null>;
 - Produces: `importJobsFile(db: PrismaClient, file: ScannedFile): Promise<{ newRuns: number; skippedLines: number }>`
   - offset 규칙은 `importFile`과 같다: 새 파일 / 이어 읽기 / 크기가 줄면 이 파일 출처 행을 지우고 처음부터
   - start → create
+  - session → 같은 runId의 sessionId update. start 없는 session은 skippedLines (2026-12-11 추가)
   - end → 같은 runId update. start 없는 end는 skippedLines
+    - 끝 줄 sessionId가 null이면 기존 값을 유지한다
   - boot → `AgentBoot` upsert
 
 - [x] **Step 1: 실패하는 테스트를 작성한다** (`tmpFile` 사용)
@@ -532,7 +534,7 @@ export function getJobDetail(db: PrismaClient, threadId: string): Promise<JobDet
 - [x] **Step 3:** 구현한다. 먼저 `startedAt` 또는 `endedAt`이 `[from, to]` 안인 실행의 `threadId`를 고르고, 그 스레드들의 실행을 전부 가져와 메모리에서 묶는다. 개인용 규모라 groupBy 최적화는 하지 않는다.
 - [x] **Step 4:** 검증 명령을 통과시킨다.
 - [ ] **Step 5:** 커밋하고 devlog를 쓴다: `feat: job 목록·상세 쿼리와 API`
-- [ ] **Step 6: 사람이 확인**
+- [x] **Step 6: 사람이 확인** (Claude Code 세션이 확인, devlog 2026-12-11)
   - `.env`에 `AGENT_JOBS_FILE`을 넣고 `pnpm run sync`를 한다.
   - `jobs.jsonl`의 start 줄 수와 `JobRun` 수가 같은지 본다.
   - PR 3에서 `kill -9`한 실행이 `/api/jobs/<threadId>`에서 `interrupted`로 나오는지 본다.
