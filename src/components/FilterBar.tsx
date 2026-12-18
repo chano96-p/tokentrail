@@ -54,12 +54,9 @@ function FilterSelect({
   );
 }
 
-export function FilterBar() {
+// 기간 버튼과 직접 선택 입력. 세션·job 목록이 같이 쓴다. 감싸는 flex 줄에 그대로 놓이도록 Fragment로 돌려준다.
+export function RangeFilter() {
   const { values, set } = useUrlFilters();
-  const filters = useQuery({
-    queryKey: queryKeys.filters,
-    queryFn: api.filters,
-  });
 
   const hasCustomRange = Boolean(values.from && values.to);
   const [customOpen, setCustomOpen] = useState(hasCustomRange);
@@ -87,7 +84,7 @@ export function FilterBar() {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
+    <>
       <div
         role="group"
         aria-label="기간"
@@ -136,6 +133,20 @@ export function FilterBar() {
           />
         </div>
       )}
+    </>
+  );
+}
+
+export function FilterBar() {
+  const { values, set } = useUrlFilters();
+  const filters = useQuery({
+    queryKey: queryKeys.filters,
+    queryFn: api.filters,
+  });
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <RangeFilter />
 
       <FilterSelect
         label="프로젝트"
