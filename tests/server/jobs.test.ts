@@ -134,6 +134,22 @@ test("누적 costUsd를 실행별 비용으로 바꿔 더한다", async () => {
   expect(costs[2]).toBeCloseTo(0.5);
 });
 
+test("마지막 실행이 interrupted라 tag가 없으면 tag가 있는 가장 최근 실행의 값을 target으로 쓴다", async () => {
+  await seedRuns([
+    { runId: "r1", start: "01:00", end: "01:10", tag: "옛 대상" },
+    { runId: "r2", start: "01:20", end: "01:30", tag: "tokentrail" },
+    { runId: "r3", start: "01:40" },
+  ]);
+  await seedBoot("02:00");
+
+  const [item] = await listJobs(db, { ...DAY, failedOnly: false });
+  expect(item).toMatchObject({
+    lastStatus: "interrupted",
+    target: "tokentrail",
+  });
+  expect((await getJobDetail(db, "t1"))!.target).toBe("tokentrail");
+});
+
 test("boot 이전에 시작해 끝 줄이 없는 실행은 interrupted, 이후면 running", async () => {
   await seedRuns([
     { runId: "old", threadId: "t1", start: "01:00" },

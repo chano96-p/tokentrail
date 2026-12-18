@@ -488,7 +488,7 @@ export function runCosts(threadRuns: CostInput[]): Map<string, number | null>;
 ```ts
 export type JobListParams = { from: Date; to: Date; failedOnly: boolean };
 export type JobListItem = {
-  threadId: string; threadName: string | null; target: string | null; // tag, 없으면 null("job 폴더")
+  threadId: string; threadName: string | null; target: string | null; // tag가 있는 가장 최근 실행의 tag, 없으면 null("job 폴더")
   runCount: number; lastStatus: RunStatus; lastActivityAt: string; costUsd: number; // runCosts 합(null은 0)
 };
 export function listJobs(db: PrismaClient, p: JobListParams): Promise<JobListItem[]>;
@@ -511,7 +511,7 @@ export function getJobDetail(db: PrismaClient, threadId: string): Promise<JobDet
   - `lastActivityAt` = 스레드 실행들의 `max(endedAt ?? startedAt)`
   - 목록은 `lastActivityAt`이 `[from, to]` 안인 스레드를 최신순으로 낸다.
   - `failedOnly`이면 `lastStatus`가 `ok`·`running`이 아닌 것만 낸다.
-  - `threadName`·`target`은 가장 최근 실행의 값을 쓴다.
+  - `threadName`은 가장 최근 실행의 값을 쓴다. `target`은 tag가 있는 가장 최근 실행의 값을 쓴다(tag는 끝 줄에만 있어 끝 줄 없이 죽은 실행에는 없다. PR 6에서 고침).
 - **lastEvents**: 그 세션의 `TimelineEvent` 중 `timestamp`가 `[startedAt, 구간 끝]` 안인 것을 최신순으로 `LAST_EVENTS_LIMIT`개 가져와 오래된 순으로 뒤집는다.
   - 구간 끝 = `endedAt` → 없고 interrupted면 `startedAt` 뒤의 첫 `AgentBoot.at` → 그것도 없으면 now
   - 같은 스레드의 work 실행은 resume으로 같은 세션을 쓴다. 그래서 끝이 없는 실행의 구간을 now까지 잡으면 봇 재시작 뒤 이어진 다음 실행의 이벤트가 섞인다.
@@ -592,8 +592,8 @@ export function getJobDetail(db: PrismaClient, threadId: string): Promise<JobDet
     - "실패만"이 켜져 있으면 "기간 안에 실패한 실행이 없습니다."를 보여 준다(리뷰 반영, 실행이 아예 없는 것으로 읽히지 않게).
   - 스타일은 `SessionTable`의 카드·표를 따른다.
 - [x] **Step 4:** 검증 명령을 통과시킨다.
-- [ ] **Step 5:** 커밋하고 devlog를 쓴다: `feat: job 목록 화면`
-- [ ] **Step 6: 사람이 확인**
+- [x] **Step 5:** 커밋하고 devlog를 쓴다: `feat: job 목록 화면` (!pr에서 커밋)
+- [x] **Step 6: 사람이 확인** (Claude Code 세션이 확인, devlog 2026-12-18)
   - 브라우저에서 PR 3의 세 실행이 보이는지 본다.
   - "실패만"을 켜면 ok 스레드가 사라지는지 본다.
   - `APP_MODE=demo`로 띄우면 메뉴가 없고 `/jobs`가 404인지 본다.
@@ -612,20 +612,23 @@ export function getJobDetail(db: PrismaClient, threadId: string): Promise<JobDet
 **Interfaces:**
 - Consumes: Task 9 `api.job`, `JobDetail`, `JobRunView`. Task 10 `StatusBadge`. 기존 `EventRow`(`src/components/session/EventRow.tsx`)
 
-- [ ] **Step 1:** `RunRow`의 표시용 순수 함수 `runDurationLabel(run: JobRunView, now: Date): string`을 테스트로 먼저 고정한다. 실패를 확인한다.
+- [x] **Step 1:** `RunRow`의 표시용 순수 함수 `runDurationLabel(run: JobRunView, now: Date): string`을 테스트로 먼저 고정한다. 실패를 확인한다.
   - 끝난 실행: `startedAt`~`endedAt`(예: "15분")
   - running: "진행 중 · 3분"
   - `queuedAt`이 있고 대기가 1분 이상이면 뒤에 " (대기 2분)"을 붙인다.
-- [ ] **Step 2:** 상세 화면을 구현한다.
+  - 끝 줄 없이 멈춘 실행(interrupted): "끝 기록 없음". 멈춘 시각이 없어 길이를 지어내지 않는다.
+  - 함수는 `src/lib/jobRuns.ts`, 테스트는 `tests/lib/jobRuns.test.ts`에 둔다.
+- [x] **Step 2:** 상세 화면을 구현한다.
   - 머리말: 스레드 이름 · 대상 · 실행 수 · 비용
   - 실행을 시간순으로 나열한다. 한 줄 = `StatusBadge` · kind · 시작–끝 · `runDurationLabel` · 세션 링크(`/sessions/[id]`)
   - ok·running이 아닌 실행은 기본으로 펼친다. 펼친 영역에 "멈추기 전 마지막 동작" 제목과 `lastEvents`를 `EventRow`로 그린다.
   - `sessionId`가 없으면 "Claude 세션이 열리기 전에 멈춤"을 보여 준다.
   - `sessionSynced`가 false면 "세션 기록 없음(sync 필요)"을 보여 준다.
+  - pr 실행이 분기 세션 id를 알기 전에 죽으면 `sessionId`가 부모 작업 세션으로 남는다. 분기 세션은 늘 새 id라, pr 실행의 `sessionId`가 같은 스레드의 pr 아닌 실행과 같으면 부모 세션으로 본다(`sessionIsParentOfFork`). 이때 링크 문구는 "작업 세션 …"이고, 펼친 영역은 이벤트 대신 "분기한 세션을 기록하기 전에 멈춰 이 실행의 동작을 찾을 수 없음(링크는 분기하려던 작업 세션)"을 보여 준다.
   - 404면 세션 상세의 not-found 처리와 같은 문구 패턴을 쓴다.
-- [ ] **Step 3:** 검증 명령을 통과시킨다.
+- [x] **Step 3:** 검증 명령을 통과시킨다.
 - [ ] **Step 4:** 커밋하고 devlog를 쓴다: `feat: job 상세 화면과 멈추기 전 마지막 동작`
-- [ ] **Step 5: 사람이 확인**
+- [x] **Step 5: 사람이 확인** (Claude Code 세션이 확인, devlog 2026-12-18)
   - PR 3의 timeout 실행을 펼치고, 마지막 도구 호출이 같은 세션의 `/sessions/[id]` 타임라인 끝부분과 같은지 본다.
   - 대기열 취소 실행에 "세션이 열리기 전" 문구가 나오는지 본다.
 
