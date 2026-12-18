@@ -30,7 +30,7 @@ function isActive(pathname: string, href: string): boolean {
 function pageTitle(pathname: string | null): string {
   if (pathname === "/") return "대시보드";
   if (pathname === "/sessions") return "세션";
-  if (pathname === "/jobs") return "Jobs";
+  if (pathname === "/jobs" || pathname?.startsWith("/jobs/")) return "Jobs";
   return "";
 }
 

@@ -8,7 +8,7 @@ export type JobListParams = { from: Date; to: Date; failedOnly: boolean };
 export type JobListItem = {
   threadId: string;
   threadName: string | null;
-  target: string | null; // tag, 없으면 null("job 폴더")
+  target: string | null; // tag가 있는 가장 최근 실행의 tag, 없으면 null("job 폴더")
   runCount: number;
   lastStatus: RunStatus;
   lastActivityAt: string;
@@ -47,6 +47,12 @@ function byStartedAt(a: JobRun, b: JobRun): number {
 
 function lastActivity(run: JobRun): Date {
   return run.endedAt ?? run.startedAt;
+}
+
+// tag는 끝 줄에만 있어서 끝 줄 없이 죽은 실행에는 없다. 그런 실행이 마지막이어도 대상이 "job 폴더"로 보이지 않게
+// tag가 있는 가장 최근 실행의 값을 쓴다. runs는 startedAt 오름차순이다.
+function latestTag(runs: JobRun[]): string | null {
+  return runs.findLast((r) => r.tag !== null)?.tag ?? null;
 }
 
 function threadCosts(runs: JobRun[]): {
@@ -112,7 +118,7 @@ export async function listJobs(
       item: {
         threadId,
         threadName: latest.threadName,
-        target: latest.tag,
+        target: latestTag(threadRuns),
         runCount: threadRuns.length,
         lastStatus,
         lastActivityAt: activity.toISOString(),
@@ -223,7 +229,7 @@ export async function getJobDetail(
   return {
     threadId,
     threadName: latest.threadName,
-    target: latest.tag,
+    target: latestTag(runs),
     costUsd: total,
     runs: views,
   };
