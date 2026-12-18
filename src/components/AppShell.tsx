@@ -8,12 +8,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { DemoBanner } from "./DemoBanner";
-import { GridIcon, ListIcon } from "./icons";
+import { BotIcon, GridIcon, ListIcon } from "./icons";
 import { SyncButton } from "./SyncButton";
 
-const NAV_ITEMS = [
+const NAV_ITEMS: {
+  href: string;
+  label: string;
+  Icon: (props: { className?: string }) => React.ReactNode;
+  localOnly?: boolean;
+}[] = [
   { href: "/", label: "대시보드", Icon: GridIcon },
   { href: "/sessions", label: "세션", Icon: ListIcon },
+  // 봇 실행 기록은 데모 스냅샷에 없어 local 모드에서만 보인다.
+  { href: "/jobs", label: "Jobs", Icon: BotIcon, localOnly: true },
 ];
 
 function isActive(pathname: string, href: string): boolean {
@@ -23,6 +30,7 @@ function isActive(pathname: string, href: string): boolean {
 function pageTitle(pathname: string | null): string {
   if (pathname === "/") return "대시보드";
   if (pathname === "/sessions") return "세션";
+  if (pathname === "/jobs") return "Jobs";
   return "";
 }
 
@@ -33,13 +41,15 @@ function NavLinks({
   pathname: string | null;
   layout: "column" | "row";
 }) {
+  const mode = useAppMode();
+  const items = NAV_ITEMS.filter((item) => !item.localOnly || mode === "local");
   return (
     <nav
       className={
         layout === "column" ? "grid gap-1" : "flex items-center gap-1 text-sm"
       }
     >
-      {NAV_ITEMS.map(({ href, label, Icon }) => (
+      {items.map(({ href, label, Icon }) => (
         <Link
           key={href}
           href={href}

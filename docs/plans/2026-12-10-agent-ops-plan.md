@@ -431,7 +431,7 @@ export function runCosts(threadRuns: CostInput[]): Map<string, number | null>;
 - [x] **Step 2:** 실패를 확인한다.
 - [x] **Step 3:** 구현한다. parseLine의 `asString`·`asRecord` 방식을 따른다.
 - [x] **Step 4:** 검증 명령을 통과시킨다.
-- [ ] **Step 5:** 커밋한다: `feat: jobs.jsonl 줄 해석과 실행 상태 판정`
+- [x] **Step 5:** 커밋한다: `feat: jobs.jsonl 줄 해석과 실행 상태 판정`
 
 ### Task 8: `JobRun`·`AgentBoot` 스키마와 가져오기
 
@@ -470,7 +470,7 @@ export function runCosts(threadRuns: CostInput[]): Map<string, number | null>;
 - [x] **Step 2:** 실패를 확인한다.
 - [x] **Step 3:** 구현하고 마이그레이션을 만든다. 파일이 없으면 `stat`의 `ENOENT`를 잡아 건너뛴다.
 - [x] **Step 4:** 검증 명령을 통과시킨다.
-- [ ] **Step 5:** 커밋한다: `feat: 봇 실행 기록(jobs.jsonl) 가져오기`
+- [x] **Step 5:** 커밋한다: `feat: 봇 실행 기록(jobs.jsonl) 가져오기`
 
 ### Task 9: job 조회 쿼리와 API
 
@@ -533,12 +533,13 @@ export function getJobDetail(db: PrismaClient, threadId: string): Promise<JobDet
 - [x] **Step 2:** 실패를 확인한다.
 - [x] **Step 3:** 구현한다. 먼저 `startedAt` 또는 `endedAt`이 `[from, to]` 안인 실행의 `threadId`를 고르고, 그 스레드들의 실행을 전부 가져와 메모리에서 묶는다. 개인용 규모라 groupBy 최적화는 하지 않는다.
 - [x] **Step 4:** 검증 명령을 통과시킨다.
-- [ ] **Step 5:** 커밋하고 devlog를 쓴다: `feat: job 목록·상세 쿼리와 API`
+- [x] **Step 5:** 커밋하고 devlog를 쓴다: `feat: job 목록·상세 쿼리와 API`
 - [x] **Step 6: 사람이 확인** (Claude Code 세션이 확인, devlog 2026-12-11)
   - `.env`에 `AGENT_JOBS_FILE`을 넣고 `pnpm run sync`를 한다.
   - `jobs.jsonl`의 start 줄 수와 `JobRun` 수가 같은지 본다.
   - PR 3에서 `kill -9`한 실행이 `/api/jobs/<threadId>`에서 `interrupted`로 나오는지 본다.
-- [ ] **Step 7: 데모 스키마 갱신 (사람, PR 4 머지 직전)**: Task 6 Step 7과 같은 순서로 `demo:export` → 검토 → `demo:push`를 하고 머지한다.
+- [x] **Step 7: 데모 스키마 갱신 (사람, PR 4 머지 직전)**: Task 6 Step 7과 같은 순서로 `demo:export` → 검토 → `demo:push`를 하고 머지한다. (머지 전 push는 건너뜀. 데모는 job API·화면이 404라 영향 없고, 공개 DB의 job 테이블은 다음 `demo:push` 때 맞춘다. devlog 2026-12-11)
+- [ ] **Step 8: 미룬 데모 스키마 반영 (사람, 다음 `demo:push` 때)**: Step 7을 건너뛰어 공개 DB에 `JobRun`·`AgentBoot` 테이블이 아직 없다. 다음 `demo:push` 뒤 데모 Turso에 두 테이블이 생겼는지 확인한다.
 
 ---
 
@@ -578,9 +579,9 @@ export function getJobDetail(db: PrismaClient, threadId: string): Promise<JobDet
 
   ok는 기본색, running은 강조색, 나머지는 `text-warn`이다.
 
-- [ ] **Step 1:** `statusLabel` 테스트를 작성한다. 12개 값이 모두 위 라벨과 같은지 확인한다. 실패를 확인한다.
-- [ ] **Step 2:** `node_modules/next/dist/docs/`의 App Router 페이지·`notFound` 가이드를 읽는다.
-- [ ] **Step 3:** 목록 화면을 구현한다.
+- [x] **Step 1:** `statusLabel` 테스트를 작성한다. 12개 값이 모두 위 라벨과 같은지 확인한다. 실패를 확인한다.
+- [x] **Step 2:** `node_modules/next/dist/docs/`의 App Router 페이지·`notFound` 가이드를 읽는다.
+- [x] **Step 3:** 목록 화면을 구현한다.
   - 페이지가 demo 모드면 `notFound()`를 부른다.
   - 열: 스레드 · 대상(`target ?? "job 폴더"`) · 실행 · 마지막 결과(`StatusBadge`) · 마지막 활동(`formatRelative`)
   - 행을 누르면 `/jobs/[threadId]`로 간다.
@@ -588,8 +589,9 @@ export function getJobDetail(db: PrismaClient, threadId: string): Promise<JobDet
   - 빈 상태:
     - `configured`가 false면 "봇 기록 파일이 설정되지 않았습니다(.env의 AGENT_JOBS_FILE)"를 보여 준다.
     - 설정은 됐는데 기록이 없으면 "기간 안에 실행 기록이 없습니다."를 보여 준다.
+    - "실패만"이 켜져 있으면 "기간 안에 실패한 실행이 없습니다."를 보여 준다(리뷰 반영, 실행이 아예 없는 것으로 읽히지 않게).
   - 스타일은 `SessionTable`의 카드·표를 따른다.
-- [ ] **Step 4:** 검증 명령을 통과시킨다.
+- [x] **Step 4:** 검증 명령을 통과시킨다.
 - [ ] **Step 5:** 커밋하고 devlog를 쓴다: `feat: job 목록 화면`
 - [ ] **Step 6: 사람이 확인**
   - 브라우저에서 PR 3의 세 실행이 보이는지 본다.

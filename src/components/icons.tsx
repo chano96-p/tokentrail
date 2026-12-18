@@ -77,3 +77,13 @@ export function TerminalIcon(props: IconProps) {
     </Svg>
   );
 }
+
+export function BotIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="4" y="7.5" width="16" height="12" rx="2.5" />
+      <path d="M12 7.5V4.5M9 13v1M15 13v1" />
+      <circle cx="12" cy="3.75" r=".75" />
+    </Svg>
+  );
+}
